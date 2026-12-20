@@ -1,0 +1,337 @@
+{
+  "name": "Sistem Anlizi Vize Projesi",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        96
+      ],
+      "id": "e58e78df-d59b-47f9-82a9-a6d927a94cb8",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "=https://export.arxiv.org/api/query?search_query={{ $json.query && $json.query.q ? 'all:' + $json.query.q.trim().replace(/\\s+/g, '+') : 'cat:cs.LG' }}&sortBy=submittedDate&sortOrder=descending&max_results=20",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "AkademikRadar/1.0 (SistemAnaliziProjesi)"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ed63df12-8de2-4818-9291-8b659511b38d",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a0ee138a-7a4e-4530-8b8a-edfe98faaa8f",
+      "name": "XML"
+    },
+    {
+      "parameters": {
+        "jsCode": "let now = new Date().toLocaleString('tr-TR');\nlet todayIso = new Date().toISOString().slice(0, 10);\n\n// İstek Webhook'tan geldiyse aranan anahtar kelimeyi yakala\nlet webhookQuery = '';\ntry {\n    const whData = $('Webhook').first().json;\n    if (whData && whData.query && whData.query.q) {\n        webhookQuery = whData.query.q.trim();\n    }\n} catch (e) {}\n\nlet activeTopic = webhookQuery || 'Machine Learning (cs.LG)';\nlet isWebhookRun = Boolean(webhookQuery);\n\nlet rawData = $input.all();\nlet articles = (rawData[0] && rawData[0].json && rawData[0].json.feed && rawData[0].json.feed.entry) \n    ? rawData[0].json.feed.entry \n    : rawData.map(i => i.json);\n\nif (!Array.isArray(articles)) {\n    articles = [articles];\n}\n\nlet formattedArticles = articles.map((item) => {\n    let rawLink = item.id || (item.link && item.link.href) || (Array.isArray(item.link) && item.link[0] && item.link[0].href) || item.link || \"#\";\n    let link = typeof rawLink === 'string' ? rawLink.trim() : \"#\";\n    let title = (item.title || \"Başlıksız Yayın\").toString().replace(/\\s+/g, ' ').trim();\n    let rawDate = item.published || item.updated || \"\";\n    let dateObj = rawDate ? new Date(rawDate) : null;\n    let dateStr = (dateObj && !isNaN(dateObj)) ? dateObj.toLocaleDateString('tr-TR') : \"Güncel\";\n    let isoDate = (dateObj && !isNaN(dateObj)) ? dateObj.toISOString().slice(0, 10) : todayIso;\n    let summary = (item.summary || \"Bu yayın için özet metni bulunmuyor.\").toString().replace(/\\s+/g, ' ').trim();\n    return {\n        id: link,\n        link: link,\n        title: title,\n        date: dateStr,\n        isoDate: isoDate,\n        summary: summary,\n        topic: activeTopic\n    };\n});\n\n// Telegram için okunaklı özet bülten metni (İlk 5 makale)\nlet top5 = formattedArticles.slice(0, 5);\nlet telegramLines = [\n    '📡 AKADEMİK LİTERATÜR RADARI',\n    '🏷 Konu: ' + activeTopic,\n    '🕒 Güncelleme: ' + now,\n    '📚 Toplam Çekilen: ' + formattedArticles.length + ' makale',\n    '-----------------------------------'\n];\ntop5.forEach((art, i) => {\n    telegramLines.push((i + 1) + '. ' + art.title + ' (' + art.date + ')');\n    telegramLines.push('🔗 ' + art.link);\n    telegramLines.push('');\n});\nlet telegramMessage = telegramLines.join('\\n').slice(0, 3900);\n\nlet safeJsonArticles = JSON.stringify(formattedArticles).replace(/</g, '\\\\u003c');\nlet safeInitialTopic = JSON.stringify(activeTopic).replace(/</g, '\\\\u003c');\n\nlet htmlContent = `\n<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Akademik Yayın Radarı - CRT Stüdyo</title>\n    <link href=\"https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;600;700&family=Permanent+Marker&family=Rubik+Spray+Paint&display=swap\" rel=\"stylesheet\">\n    <link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css\">\n    <style>\n        * { box-sizing: border-box; margin: 0; padding: 0; }\n        body {\n            min-height: 100vh;\n            display: flex;\n            flex-direction: column;\n            align-items: center;\n            justify-content: flex-end;\n            font-family: 'Inter', sans-serif;\n            color: #e2e8f0;\n            overflow-x: hidden;\n            position: relative;\n            background-color: #1b1310;\n            user-select: none;\n        }\n        body.spray-active {\n            cursor: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='10' fill='none' stroke='%23ffffff' stroke-width='1.5' stroke-dasharray='3 2'/><circle cx='14' cy='14' r='2' fill='%2338bdf8'/></svg>\") 14 14, crosshair;\n        }\n        .brick-wall {\n            position: fixed;\n            inset: 0;\n            z-index: -5;\n            background-color: #2b1b16;\n            background-image:\n                linear-gradient(335deg, rgba(16, 11, 9, 0.9) 23px, transparent 23px),\n                linear-gradient(155deg, rgba(22, 15, 12, 0.9) 23px, transparent 23px),\n                linear-gradient(335deg, rgba(16, 11, 9, 0.9) 23px, transparent 23px),\n                linear-gradient(155deg, rgba(22, 15, 12, 0.9) 23px, transparent 23px),\n                radial-gradient(circle at 25% 25%, rgba(138, 62, 43, 0.55), transparent 45%),\n                radial-gradient(circle at 78% 35%, rgba(112, 49, 34, 0.5), transparent 48%),\n                radial-gradient(circle at 50% 60%, rgba(92, 42, 30, 0.45), transparent 55%);\n            background-size: 64px 64px, 64px 64px, 64px 64px, 64px 64px, 100% 100%, 100% 100%, 100% 100%;\n            background-position: 0px 2px, 4px 38px, 32px 34px, 37px 6px, 0 0, 0 0, 0 0;\n        }\n        .graffiti-layer { position: fixed; inset: 0; z-index: -4; pointer-events: none; overflow: hidden; }\n        .tag { position: absolute; mix-blend-mode: lighten; letter-spacing: 3px; white-space: nowrap; }\n        .tag-1 { top: 3%; left: 8%; font-family: 'Rubik Spray Paint', cursive; font-size: clamp(1.9rem, 3.2vw, 3rem); color: rgba(56, 189, 248, 0.36); transform: rotate(-6deg); text-shadow: 3px 4px 0px rgba(12, 18, 28, 0.8); }\n        .tag-2 { top: 3.5%; right: 4%; font-family: 'Permanent Marker', cursive; font-size: clamp(1.8rem, 3vw, 2.8rem); color: rgba(244, 114, 182, 0.36); transform: rotate(5deg); text-shadow: 3px 3px 0px rgba(20, 10, 16, 0.8); }\n        .tag-3 { top: 36%; left: 1.5%; font-family: 'Permanent Marker', cursive; font-size: clamp(1.3rem, 2.1vw, 1.9rem); color: rgba(250, 204, 21, 0.32); transform: rotate(-12deg); }\n        .tag-4 { top: 36%; right: 1.5%; font-family: 'Rubik Spray Paint', cursive; font-size: clamp(1.4rem, 2.2vw, 2rem); color: rgba(167, 139, 250, 0.35); transform: rotate(9deg); }\n        #sprayCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -3; pointer-events: none; }\n        .wall-lighting {\n            position: fixed;\n            inset: 0;\n            z-index: -2;\n            background: radial-gradient(circle at 50% 42%, rgba(255, 224, 185, 0.14) 0%, rgba(20, 14, 11, 0.44) 65%, rgba(8, 6, 5, 0.84) 100%);\n            pointer-events: none;\n        }\n        .spray-dock { position: fixed; top: 14px; left: 14px; z-index: 60; display: flex; align-items: center; gap: 10px; cursor: default; }\n        .spray-can-btn {\n            position: relative; width: 44px; height: 70px; background: transparent; border: none; cursor: pointer;\n            display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0;\n            filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.75));\n            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);\n        }\n        .spray-can-btn:hover { transform: translateY(-2px) rotate(-4deg); }\n        .spray-can-btn.active { transform: rotate(-10deg) scale(1.04); }\n        .can-nozzle { width: 11px; height: 8px; background: #f8fafc; border-radius: 2px 2px 0 0; border: 1px solid #334155; position: relative; transition: transform 0.1s ease; }\n        .can-nozzle::after { content: ''; position: absolute; right: 2px; top: 2px; width: 3px; height: 3px; border-radius: 50%; background: #0f172a; }\n        .spray-can-btn.spraying-now .can-nozzle { transform: translateY(2px); }\n        .can-dome { width: 30px; height: 10px; background: linear-gradient(90deg, #64748b 0%, #e2e8f0 45%, #475569 100%); border-radius: 50% 50% 0 0 / 100% 100% 0 0; border: 1px solid #1e293b; border-bottom: none; }\n        .can-body {\n            width: 34px; height: 46px; background: linear-gradient(90deg, #1e293b 0%, #475569 32%, #0f172a 100%);\n            border-radius: 3px 3px 5px 5px; border: 1.5px solid #090d16; display: flex; flex-direction: column;\n            align-items: center; justify-content: space-between; padding: 4px 0; overflow: hidden; position: relative;\n        }\n        .can-color-band { width: 100%; height: 13px; background-color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.6); transition: background-color 0.2s ease, box-shadow 0.2s ease; }\n        .can-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; }\n        .spray-can-btn:not(.active) .can-status-dot { background: #64748b; box-shadow: none; }\n        .spray-palette-bar {\n            display: flex; align-items: center; gap: 8px; background: rgba(13, 17, 24, 0.9); backdrop-filter: blur(10px);\n            border: 1px solid rgba(148, 163, 184, 0.24); padding: 7px 11px; border-radius: 12px;\n            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7); transition: opacity 0.25s ease, transform 0.25s ease;\n        }\n        .spray-palette-bar.hidden { opacity: 0; transform: translateX(-10px); pointer-events: none; }\n        .color-swatch { width: 19px; height: 19px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease; }\n        .color-swatch:hover { transform: scale(1.18); }\n        .color-swatch.selected { border-color: #ffffff; transform: scale(1.22); box-shadow: 0 0 10px rgba(255, 255, 255, 0.65); }\n        .bar-divider { width: 1px; height: 18px; background: rgba(148, 163, 184, 0.22); }\n        .tool-chip { background: rgba(30, 41, 59, 0.92); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; padding: 5px 9px; border-radius: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; cursor: pointer; transition: all 0.2s ease; }\n        .tool-chip:hover { border-color: #38bdf8; color: #ffffff; }\n        .tool-chip.clear-btn:hover { border-color: #ef4444; background: rgba(239, 68, 68, 0.2); color: #fca5a5; }\n\n        .studio-scene { width: 100%; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-top: 24px; pointer-events: none; }\n        .tv-wrapper { width: 96%; max-width: 1200px; display: flex; flex-direction: column; align-items: center; position: relative; z-index: 5; margin-bottom: -14px; filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.85)); pointer-events: auto; cursor: default; }\n        .antenna-base { position: relative; width: 66px; height: 16px; background: radial-gradient(circle at 50% 30%, #3a3d42, #111315); border-radius: 50% 50% 4px 4px / 100% 100% 4px 4px; z-index: 1; box-shadow: inset 0 2px 4px rgba(255,255,255,0.2); }\n        .antenna { position: absolute; bottom: 10px; width: 3.5px; height: 76px; background: linear-gradient(90deg, #6b7280, #f3f4f6, #4b5563); border-radius: 4px; transform-origin: bottom center; z-index: -1; }\n        .antenna::after { content: ''; position: absolute; top: -5px; left: -2px; width: 7.5px; height: 7.5px; border-radius: 50%; background: #d1d5db; box-shadow: 0 0 6px rgba(255,255,255,0.5); }\n        .antenna.left { left: 22px; transform: rotate(-48deg); }\n        .antenna.right { right: 22px; transform: rotate(48deg); }\n\n        .tv-cabinet {\n            width: 100%;\n            background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 2px, rgba(0, 0, 0, 0.08) 2px, rgba(0, 0, 0, 0.08) 6px), linear-gradient(145deg, #6b3e22 0%, #4a2813 55%, #2e1709 100%);\n            border-radius: 20px; padding: 15px; border: 3px solid #2b1508;\n            box-shadow: inset 0 2px 3px rgba(255, 200, 150, 0.25), inset 0 -4px 10px rgba(0, 0, 0, 0.7);\n            display: grid; grid-template-columns: 1fr 236px; gap: 14px; position: relative;\n        }\n        .screen-bezel { background: linear-gradient(160deg, #dcd5c7 0%, #b8ae9c 100%); border-radius: 18px; padding: 10px; box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(255, 255, 255, 0.15); position: relative; }\n        .crt-screen {\n            background: radial-gradient(circle at 50% 45%, #111822 0%, #070a0f 85%, #030508 100%);\n            border-radius: 24px / 18px; height: clamp(510px, 66vh, 660px); position: relative; overflow: hidden;\n            border: 5px solid #090b0e; box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.92), 0 0 26px rgba(56, 189, 248, 0.16);\n            display: flex; flex-direction: column;\n        }\n        .crt-screen.tv-off .screen-content { opacity: 0; transform: scaleY(0.005) scaleX(0.2); transition: transform 0.25s ease-in, opacity 0.3s ease; }\n        .crt-glare { position: absolute; top: 0; left: 0; width: 38%; height: 36%; background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 45%, transparent 70%); border-radius: 20px 0 100% 0; pointer-events: none; z-index: 20; }\n        .crt-scanlines {\n            position: absolute; inset: 0;\n            background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0) 0px, rgba(255, 255, 255, 0) 3px, rgba(0, 0, 0, 0.22) 4px, rgba(0, 0, 0, 0.22) 5px);\n            pointer-events: none; z-index: 19; opacity: 0.32; transition: opacity 0.3s ease;\n        }\n        .screen-content { position: relative; z-index: 10; height: 100%; display: flex; flex-direction: column; padding: 18px 24px; transition: transform 0.3s ease-out, opacity 0.25s ease; }\n\n        .broadcast-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.24); font-family: 'IBM Plex Mono', monospace; }\n        .channel-badge { display: flex; align-items: center; gap: 10px; font-size: 0.96rem; font-weight: 600; color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.4); }\n        .live-dot { width: 9px; height: 9px; background-color: #ef4444; border-radius: 50%; box-shadow: 0 0 8px #ef4444; animation: pulseDot 1.6s infinite; }\n        @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }\n\n        .archive-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }\n        .date-select { background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(56, 189, 248, 0.4); color: #f8fafc; font-family: 'IBM Plex Mono', monospace; font-size: 0.8rem; padding: 5px 10px; border-radius: 6px; outline: none; cursor: pointer; }\n        .backup-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); color: #34d399; font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; font-weight: 600; padding: 5px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s ease; }\n        .backup-btn:hover { background: #10b981; color: #06130e; }\n        .timestamp-box { font-size: 0.78rem; color: #cbd5e1; background: rgba(15, 23, 42, 0.92); padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.25); }\n\n        .articles-feed { flex: 1; overflow-y: auto; padding-right: 8px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }\n        .articles-feed::-webkit-scrollbar { width: 7px; }\n        .articles-feed::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.55); border-radius: 4px; }\n        .articles-feed::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 4px; }\n        .articles-feed::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.75); }\n\n        .article-item { background: rgba(19, 28, 41, 0.92); border: 1px solid rgba(148, 163, 184, 0.2); border-left: 4px solid #38bdf8; border-radius: 8px; padding: 18px 22px; transition: all 0.25s ease; }\n        .article-item:hover, .article-item.active-channel { background: rgba(28, 42, 61, 0.98); border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }\n        .article-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 0.84rem; color: #94a3b8; margin-bottom: 7px; }\n        .article-ch { color: #38bdf8; font-weight: 600; }\n        .article-topic-pill { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }\n        .article-title { font-size: 1.22rem; font-weight: 700; color: #ffffff; line-height: 1.42; margin-bottom: 10px; }\n        .article-summary { font-size: 1.01rem; color: #e2e8f0; line-height: 1.62; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 14px; }\n        .article-link { display: inline-flex; align-items: center; gap: 7px; font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; font-weight: 600; color: #38bdf8; text-decoration: none; padding: 7px 14px; border-radius: 6px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); transition: all 0.2s ease; }\n        .article-link:hover { background: #38bdf8; color: #090d16; }\n\n        /* SAĞ KONTROL PANELİ */\n        .control-panel {\n            background: linear-gradient(180deg, #522d16 0%, #381d0c 100%);\n            border-radius: 14px; padding: 12px 10px; border: 2px solid #261206;\n            box-shadow: inset 0 2px 6px rgba(0,0,0,0.6); display: flex; flex-direction: column;\n            align-items: center; justify-content: space-between; gap: 10px;\n        }\n        .dials-box {\n            width: 100%; background: rgba(20, 10, 4, 0.48); border: 1px solid rgba(255, 200, 150, 0.12);\n            border-radius: 10px; padding: 10px 8px; display: flex; flex-direction: row;\n            align-items: center; justify-content: space-around; gap: 8px;\n        }\n        .dial-unit { display: flex; flex-direction: column; align-items: center; gap: 4px; }\n        .dial-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.62rem; letter-spacing: 1px; color: #d6c7b2; text-transform: uppercase; }\n        .rotary-dial {\n            width: 44px; height: 44px; border-radius: 50%;\n            background: radial-gradient(circle at 35% 35%, #f3f4f6, #9ca3af 65%, #4b5563 100%);\n            border: 3px solid #1f2937; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.65), inset 0 2px 4px #ffffff;\n            position: relative; cursor: pointer; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);\n        }\n        .rotary-dial::after { content: ''; position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 4.5px; height: 15px; background: #111827; border-radius: 3px; }\n\n        .terminal-chat-module {\n            width: 100%; flex: 1; background: #0b0f17; border: 2.5px solid #1c1008; border-radius: 10px;\n            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 200, 150, 0.14);\n            display: flex; flex-direction: column; overflow: hidden; user-select: text;\n        }\n        .mini-speaker-vent { height: 16px; width: 100%; background-color: #1a0d05; background-image: radial-gradient(#060301 1.6px, transparent 1.6px); background-size: 5px 5px; border-bottom: 1px solid #29160a; }\n        .terminal-topbar { background: #131b29; padding: 6px 9px; border-bottom: 1px solid rgba(56, 189, 248, 0.22); display: flex; align-items: center; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; font-weight: 600; color: #38bdf8; }\n        .chat-history { flex: 1; min-height: 145px; max-height: 230px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; line-height: 1.4; }\n        .chat-history::-webkit-scrollbar { width: 4px; }\n        .chat-history::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 3px; }\n        .chat-msg { padding: 6px 8px; border-radius: 6px; word-break: break-word; }\n        .chat-msg.bot { background: rgba(30, 41, 59, 0.75); color: #cbd5e1; border-left: 2.5px solid #38bdf8; }\n        .chat-msg.user { background: rgba(56, 189, 248, 0.16); color: #f8fafc; border-right: 2.5px solid #34d399; text-align: right; }\n        .chat-msg.error { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-left: 2.5px solid #ef4444; }\n        .terminal-input-area { padding: 8px; background: #0f1521; border-top: 1px solid rgba(148, 163, 184, 0.16); display: flex; flex-direction: column; gap: 6px; }\n        .keyword-input { width: 100%; background: #06090f; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 7px 9px; color: #ffffff; font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; outline: none; }\n        .keyword-input:focus { border-color: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.25); }\n        .terminal-actions { display: flex; gap: 5px; }\n        .run-query-btn { flex: 1; background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); border: none; border-radius: 6px; padding: 7px 8px; color: #06101c; font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }\n        .run-query-btn:disabled { opacity: 0.6; cursor: wait; }\n        .reset-archive-btn { background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 6px; padding: 0 8px; color: #cbd5e1; font-size: 0.75rem; cursor: pointer; }\n        .reset-archive-btn:hover { border-color: #38bdf8; color: #ffffff; }\n\n        .power-strip { width: 100%; display: flex; align-items: center; justify-content: space-around; padding-top: 2px; }\n        .power-led { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; transition: all 0.3s ease; }\n        .power-led.off { background: #475569; box-shadow: none; }\n        .power-btn { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #475569, #0f172a); border: 2px solid #000; color: #e2e8f0; font-size: 0.68rem; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.7); }\n\n        .tv-legs { width: 84%; display: flex; justify-content: space-between; padding: 0 16px; margin-top: -2px; position: relative; z-index: 2; }\n        .leg { width: 22px; height: 36px; background: linear-gradient(90deg, #3b200e, #66391d, #291407); border-radius: 0 0 5px 5px; position: relative; }\n        .leg::after { content: ''; position: absolute; bottom: -4px; left: -14px; width: 50px; height: 10px; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.88) 0%, transparent 75%); border-radius: 50%; z-index: -1; }\n        .leg.left { transform: rotate(11deg); }\n        .leg.right { transform: rotate(-11deg); }\n\n        .wooden-desk { width: 100%; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: auto; cursor: default; }\n        .desk-surface {\n            width: 114%; height: 62px;\n            background: radial-gradient(ellipse 38% 55% at 46% 35%, rgba(56, 189, 248, 0.14) 0%, transparent 75%), radial-gradient(ellipse 48% 45% at 50% 42%, rgba(0, 0, 0, 0.72) 0%, transparent 80%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 3px, rgba(0, 0, 0, 0.12) 3px, rgba(0, 0, 0, 0.12) 9px), linear-gradient(180deg, #2b180e 0%, #462716 45%, #59331d 100%);\n            transform: perspective(440px) rotateX(32deg); transform-origin: bottom center; border-top: 2px solid rgba(255, 210, 170, 0.12); box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.6);\n        }\n        .desk-front-edge {\n            width: 100%; height: 30px;\n            background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 2px, rgba(0, 0, 0, 0.14) 2px, rgba(0, 0, 0, 0.14) 8px), linear-gradient(180deg, #633920 0%, #3d2111 40%, #1f1007 100%);\n            border-top: 2px solid rgba(255, 215, 180, 0.22); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.95);\n        }\n        .desk-underbody { width: 100%; height: 30px; background: linear-gradient(180deg, #0d0704 0%, #050302 100%); }\n\n        @media (max-width: 900px) {\n            .tv-cabinet { grid-template-columns: 1fr; }\n            .crt-screen { height: 460px; }\n        }\n    </style>\n</head>\n<body class=\"spray-active\">\n    <div class=\"brick-wall\"></div>\n    <div class=\"graffiti-layer\">\n        <span class=\"tag tag-1\">XZK-94</span>\n        <span class=\"tag tag-2\">QVRØX</span>\n        <span class=\"tag tag-3\">ZTRQ // 07</span>\n        <span class=\"tag tag-4\">VXL-88</span>\n    </div>\n    <canvas id=\"sprayCanvas\"></canvas>\n    <div class=\"wall-lighting\"></div>\n\n    <div class=\"spray-dock\" id=\"sprayDock\">\n        <button class=\"spray-can-btn active\" id=\"sprayCanBtn\" title=\"Sprey Boya Modunu Aç / Kapat\">\n            <div class=\"can-nozzle\"></div>\n            <div class=\"can-dome\"></div>\n            <div class=\"can-body\">\n                <div class=\"can-status-dot\"></div>\n                <div class=\"can-color-band\" id=\"canColorBand\"></div>\n                <i class=\"fa-solid fa-spray-can\" style=\"font-size: 0.7rem; color: #94a3b8;\"></i>\n            </div>\n        </button>\n\n        <div class=\"spray-palette-bar\" id=\"sprayPaletteBar\">\n            <span class=\"color-swatch selected\" data-color=\"#38bdf8\" style=\"background:#38bdf8;\" title=\"Neon Mavi\"></span>\n            <span class=\"color-swatch\" data-color=\"#f472b6\" style=\"background:#f472b6;\" title=\"Pembe\"></span>\n            <span class=\"color-swatch\" data-color=\"#facc15\" style=\"background:#facc15;\" title=\"Sarı\"></span>\n            <span class=\"color-swatch\" data-color=\"#34d399\" style=\"background:#34d399;\" title=\"Yeşil\"></span>\n            <span class=\"color-swatch\" data-color=\"#fb923c\" style=\"background:#fb923c;\" title=\"Turuncu\"></span>\n            <span class=\"color-swatch\" data-color=\"#f8fafc\" style=\"background:#f8fafc;\" title=\"Beyaz\"></span>\n            <div class=\"bar-divider\"></div>\n            <button class=\"tool-chip\" id=\"nozzleSizeBtn\" title=\"Uç Kalınlığı\">Orta</button>\n            <button class=\"tool-chip clear-btn\" id=\"clearCanvasBtn\" title=\"Boyanan Duvarı Temizle\">Temizle</button>\n        </div>\n    </div>\n\n    <div class=\"studio-scene\">\n        <div class=\"tv-wrapper\">\n            <div class=\"antenna-base\">\n                <div class=\"antenna left\"></div>\n                <div class=\"antenna right\"></div>\n            </div>\n\n            <div class=\"tv-cabinet\">\n                <div class=\"screen-bezel\">\n                    <div class=\"crt-screen\" id=\"crtScreen\">\n                        <div class=\"crt-glare\"></div>\n                        <div class=\"crt-scanlines\" id=\"scanlines\"></div>\n                        \n                        <div class=\"screen-content\">\n                            <div class=\"broadcast-header\">\n                                <div class=\"channel-badge\">\n                                    <span class=\"live-dot\"></span>\n                                    <span id=\"chIndicator\">CH-01 // ARXIV LİTERATÜR YAYINI</span>\n                                </div>\n\n                                <div class=\"archive-controls\">\n                                    <select id=\"dateFilter\" class=\"date-select\" title=\"Geçmiş Tarihli Yedeklere Göre Filtrele\">\n                                        <option value=\"ALL\">Tüm Tarihler (Arşiv)</option>\n                                    </select>\n                                    <button id=\"downloadBackupBtn\" class=\"backup-btn\" title=\"Mevcut Bülteni HTML Yedeği Olarak İndir\">\n                                        <i class=\"fa-solid fa-floppy-disk\"></i> Yedek İndir\n                                    </button>\n                                    <div class=\"timestamp-box\">\n                                        <i class=\"fa-regular fa-clock\"></i> ${now}\n                                    </div>\n                                </div>\n                            </div>\n\n                            <div class=\"articles-feed\" id=\"articlesFeed\"></div>\n                        </div>\n                    </div>\n                </div>\n\n                <div class=\"control-panel\">\n                    <div class=\"dials-box\">\n                        <div class=\"dial-unit\">\n                            <div class=\"rotary-dial\" id=\"channelDial\" title=\"Sonraki Makaleye Geç\"></div>\n                            <span class=\"dial-label\">KANAL</span>\n                        </div>\n                        <div class=\"dial-unit\">\n                            <div class=\"rotary-dial\" id=\"scanDial\" title=\"Tarama Çizgilerini Ayarla\"></div>\n                            <span class=\"dial-label\">FREKANS</span>\n                        </div>\n                    </div>\n\n                    <div class=\"terminal-chat-module\">\n                        <div class=\"mini-speaker-vent\"></div>\n                        <div class=\"terminal-topbar\">\n                            <span><i class=\"fa-solid fa-plug\"></i> N8N WEBHOOK</span>\n                            <span id=\"articleCountBadge\">0 KAYIT</span>\n                        </div>\n                        <div class=\"chat-history\" id=\"chatHistory\">\n                            <div class=\"chat-msg bot\">n8n Webhook hattı hazır. Konu yazıp <b>Çalıştır</b> butonuna basın.</div>\n                        </div>\n                        <div class=\"terminal-input-area\">\n                            <input type=\"text\" id=\"keywordInput\" class=\"keyword-input\" placeholder=\"Örn: cyber security\" autocomplete=\"off\">\n                            <div class=\"terminal-actions\">\n                                <button id=\"runQueryBtn\" class=\"run-query-btn\">\n                                    <i class=\"fa-solid fa-play\"></i> ÇALIŞTIR\n                                </button>\n                                <button id=\"resetArchiveBtn\" class=\"reset-archive-btn\" title=\"Kayıtlı Tüm Arşive Dön\">\n                                    <i class=\"fa-solid fa-rotate-left\"></i>\n                                </button>\n                            </div>\n                        </div>\n                    </div>\n\n                    <div class=\"power-strip\">\n                        <div class=\"power-led\" id=\"powerLed\"></div>\n                        <button class=\"power-btn\" id=\"powerBtn\" title=\"TV Aç / Kapat\">\n                            <i class=\"fa-solid fa-power-off\"></i>\n                        </button>\n                    </div>\n                </div>\n            </div>\n\n            <div class=\"tv-legs\">\n                <div class=\"leg left\"></div>\n                <div class=\"leg right\"></div>\n            </div>\n        </div>\n\n        <div class=\"wooden-desk\">\n            <div class=\"desk-surface\"></div>\n            <div class=\"desk-front-edge\"></div>\n            <div class=\"desk-underbody\"></div>\n        </div>\n    </div>\n\n    <script>\n        const initialArticles = ${safeJsonArticles};\n        const initialTopic = ${safeInitialTopic};\n        const STORAGE_ARCHIVE_KEY = 'crt_arxiv_archive_v2';\n\n        let currentArticleIndex = 0;\n        let dialAngle1 = 0;\n        let dialAngle2 = 0;\n        let scanMode = 0;\n        let activeDataset = [];\n        let visibleArticles = [];\n        let activeTopicLabel = initialTopic.toUpperCase();\n\n        const channelDial = document.getElementById('channelDial');\n        const scanDial = document.getElementById('scanDial');\n        const powerBtn = document.getElementById('powerBtn');\n        const powerLed = document.getElementById('powerLed');\n        const crtScreen = document.getElementById('crtScreen');\n        const scanlines = document.getElementById('scanlines');\n        const chIndicator = document.getElementById('chIndicator');\n        const articlesFeed = document.getElementById('articlesFeed');\n        const dateFilter = document.getElementById('dateFilter');\n        const downloadBackupBtn = document.getElementById('downloadBackupBtn');\n        const articleCountBadge = document.getElementById('articleCountBadge');\n\n        const chatHistory = document.getElementById('chatHistory');\n        const keywordInput = document.getElementById('keywordInput');\n        const runQueryBtn = document.getElementById('runQueryBtn');\n        const resetArchiveBtn = document.getElementById('resetArchiveBtn');\n\n        function loadArchiveFromStorage() {\n            try {\n                const raw = localStorage.getItem(STORAGE_ARCHIVE_KEY);\n                return raw ? JSON.parse(raw) : [];\n            } catch (e) { return []; }\n        }\n\n        function saveArchiveToStorage(list) {\n            try {\n                localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(list.slice(0, 250)));\n            } catch (e) {}\n        }\n\n        function mergeIntoArchive(newItems) {\n            const existing = loadArchiveFromStorage();\n            const map = new Map();\n            newItems.forEach(item => { if (item && item.link) map.set(item.link, item); });\n            existing.forEach(item => { if (item && item.link && !map.has(item.link)) map.set(item.link, item); });\n            const merged = Array.from(map.values());\n            saveArchiveToStorage(merged);\n            return merged;\n        }\n\n        function escapeHtml(str) {\n            return String(str)\n                .replace(/&/g, '&amp;')\n                .replace(/</g, '&lt;')\n                .replace(/>/g, '&gt;')\n                .replace(/\"/g, '&quot;');\n        }\n\n        function populateDateFilter(list) {\n            const currentSelection = dateFilter.value;\n            const dateMap = new Map();\n            list.forEach(item => {\n                if (item.date && item.date !== 'Güncel') dateMap.set(item.date, item.isoDate || '');\n            });\n\n            const sortedDates = Array.from(dateMap.entries()).sort((a, b) => b[1].localeCompare(a[1]));\n            dateFilter.innerHTML = '<option value=\"ALL\">Tüm Tarihler (' + list.length + ')</option>';\n            sortedDates.forEach(([dateLabel]) => {\n                const count = list.filter(x => x.date === dateLabel).length;\n                const opt = document.createElement('option');\n                opt.value = dateLabel;\n                opt.textContent = dateLabel + ' (' + count + ')';\n                dateFilter.appendChild(opt);\n            });\n\n            if (Array.from(dateFilter.options).some(o => o.value === currentSelection)) {\n                dateFilter.value = currentSelection;\n            }\n        }\n\n        function renderArticles(list) {\n            visibleArticles = list;\n            currentArticleIndex = 0;\n            articleCountBadge.textContent = list.length + ' KAYIT';\n\n            if (!list || list.length === 0) {\n                articlesFeed.innerHTML = '<div class=\"article-item\"><h2 class=\"article-title\">Bu filtreye uygun yayın bulunamadı.</h2><p class=\"article-summary\">Farklı bir tarih seçebilir veya sağ panelden yeni bir anahtar kelime sorgusu çalıştırabilirsiniz.</p></div>';\n                chIndicator.textContent = 'CH-00 // YAYIN YOK';\n                return;\n            }\n\n            let html = '';\n            list.forEach((item, index) => {\n                const chNum = String(index + 1).padStart(2, '0');\n                html += '<article class=\"article-item\" id=\"article-' + index + '\">' +\n                    '<div class=\"article-top\">' +\n                        '<span class=\"article-ch\">FREKANS #' + chNum + '</span>' +\n                        '<span class=\"article-topic-pill\">' + escapeHtml(item.topic || activeTopicLabel) + '</span>' +\n                        '<span><i class=\"fa-regular fa-calendar\"></i> ' + escapeHtml(item.date) + '</span>' +\n                    '</div>' +\n                    '<h2 class=\"article-title\">' + escapeHtml(item.title) + '</h2>' +\n                    '<p class=\"article-summary\">' + escapeHtml(item.summary) + '</p>' +\n                    '<a href=\"' + escapeHtml(item.link) + '\" target=\"_blank\" class=\"article-link\">' +\n                        'YAYINA GİT <i class=\"fa-solid fa-arrow-up-right-from-square\"></i>' +\n                    '</a>' +\n                '</article>';\n            });\n\n            articlesFeed.innerHTML = html;\n            chIndicator.textContent = 'CH-01 // ' + activeTopicLabel;\n        }\n\n        function applyDateFilter() {\n            const selectedDate = dateFilter.value;\n            if (selectedDate === 'ALL') {\n                renderArticles(activeDataset);\n            } else {\n                renderArticles(activeDataset.filter(item => item.date === selectedDate));\n            }\n        }\n\n        dateFilter.addEventListener('change', applyDateFilter);\n\n        const fullArchive = mergeIntoArchive(initialArticles);\n        activeDataset = fullArchive.length > 0 ? fullArchive : initialArticles;\n        populateDateFilter(activeDataset);\n        renderArticles(activeDataset);\n\n        downloadBackupBtn.addEventListener('click', () => {\n            const dateTag = dateFilter.value === 'ALL' ? new Date().toLocaleDateString('tr-TR') : dateFilter.value;\n            const safeFileDate = dateTag.replace(/\\./g, '-');\n            let rowsHtml = '';\n            visibleArticles.forEach((a, i) => {\n                rowsHtml += '<div style=\"background:#131c29;border-left:4px solid #38bdf8;padding:16px;margin-bottom:12px;border-radius:8px;\">' +\n                    '<div style=\"color:#94a3b8;font-size:12px;margin-bottom:6px;\">#' + (i + 1) + ' | ' + escapeHtml(a.topic || '') + ' | ' + escapeHtml(a.date) + '</div>' +\n                    '<h3 style=\"color:#fff;margin:0 0 8px 0;\">' + escapeHtml(a.title) + '</h3>' +\n                    '<p style=\"color:#cbd5e1;font-size:14px;line-height:1.5;margin:0 0 10px 0;\">' + escapeHtml(a.summary) + '</p>' +\n                    '<a href=\"' + escapeHtml(a.link) + '\" target=\"_blank\" style=\"color:#38bdf8;font-weight:bold;\">Makaleye Git</a>' +\n                '</div>';\n            });\n\n            const backupDoc = '<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"UTF-8\"><title>Akademik Yedek - ' + escapeHtml(dateTag) + '</title></head>' +\n                '<body style=\"background:#0b0f17;color:#e2e8f0;font-family:sans-serif;max-width:900px;margin:30px auto;padding:0 16px;\">' +\n                '<h2 style=\"color:#38bdf8;\">Akademik Literatür Arşiv Yedeği (' + escapeHtml(dateTag) + ')</h2>' +\n                '<p style=\"color:#94a3b8;\">Oluşturulma: ' + new Date().toLocaleString('tr-TR') + ' | Toplam Kayıt: ' + visibleArticles.length + '</p><hr style=\"border-color:#1e293b;margin:16px 0;\">' +\n                rowsHtml + '</body></html>';\n\n            const blob = new Blob([backupDoc], { type: 'text/html;charset=utf-8' });\n            const url = URL.createObjectURL(blob);\n            const a = document.createElement('a');\n            a.href = url;\n            a.download = 'Yedek_Bulten_' + safeFileDate + '.html';\n            document.body.appendChild(a);\n            a.click();\n            document.body.removeChild(a);\n            URL.revokeObjectURL(url);\n            appendChatMsg('Yedek indirildi: Yedek_Bulten_' + safeFileDate + '.html', 'bot');\n        });\n\n        /* N8N DOĞRUDAN WEBHOOK İSTEMCİSİ */\n        function appendChatMsg(text, type) {\n            const div = document.createElement('div');\n            div.className = 'chat-msg ' + type;\n            div.textContent = text;\n            chatHistory.appendChild(div);\n            chatHistory.scrollTop = chatHistory.scrollHeight;\n        }\n\n        async function triggerN8nWebhook(keyword) {\n            const encoded = encodeURIComponent(keyword.trim());\n            const prodUrl = 'http://localhost:5678/webhook/arxiv-radar?q=' + encoded;\n            const testUrl = 'http://localhost:5678/webhook-test/arxiv-radar?q=' + encoded;\n\n            try {\n                const res = await fetch(prodUrl);\n                if (res.ok) return await res.json();\n            } catch (e) {}\n\n            const testRes = await fetch(testUrl);\n            if (testRes.ok) return await testRes.json();\n\n            throw new Error('n8n Webhook sunucusu yanıt vermedi');\n        }\n\n        async function handleKeywordRun() {\n            const query = keywordInput.value.trim();\n            if (!query) {\n                appendChatMsg('Lütfen aramak istediğiniz kelimeyi yazın.', 'error');\n                return;\n            }\n\n            appendChatMsg(query, 'user');\n            keywordInput.value = '';\n            runQueryBtn.disabled = true;\n            appendChatMsg('n8n Webhook tetiklendi, veriler bekleniyor...', 'bot');\n\n            try {\n                const payload = await triggerN8nWebhook(query);\n                const fetchedList = Array.isArray(payload.articles) ? payload.articles : [];\n\n                if (fetchedList.length === 0) {\n                    appendChatMsg('\"' + query + '\" için makale bulunamadı.', 'error');\n                } else {\n                    mergeIntoArchive(fetchedList);\n                    activeDataset = fetchedList;\n                    activeTopicLabel = query.toUpperCase();\n                    dateFilter.value = 'ALL';\n                    populateDateFilter(activeDataset);\n                    renderArticles(activeDataset);\n                    appendChatMsg('✓ n8n Webhook: ' + fetchedList.length + ' makale çekildi ve diske yazıldı.', 'bot');\n                }\n            } catch (err) {\n                appendChatMsg('Hata: n8n iş akışının Yayında (Published) olduğundan emin olun.', 'error');\n            } finally {\n                runQueryBtn.disabled = false;\n            }\n        }\n\n        runQueryBtn.addEventListener('click', handleKeywordRun);\n        keywordInput.addEventListener('keydown', (e) => {\n            if (e.key === 'Enter') handleKeywordRun();\n        });\n\n        resetArchiveBtn.addEventListener('click', () => {\n            const allSaved = loadArchiveFromStorage();\n            activeDataset = allSaved.length > 0 ? allSaved : initialArticles;\n            activeTopicLabel = 'TÜM ARŞİV KAYITLARI';\n            dateFilter.value = 'ALL';\n            populateDateFilter(activeDataset);\n            renderArticles(activeDataset);\n            appendChatMsg('Kayıtlı tüm arşiv (' + activeDataset.length + ' makale) yüklendi.', 'bot');\n        });\n\n        channelDial.addEventListener('click', () => {\n            if (visibleArticles.length === 0) return;\n            dialAngle1 += 45;\n            channelDial.style.transform = 'rotate(' + dialAngle1 + 'deg)';\n            document.querySelectorAll('.article-item').forEach(el => el.classList.remove('active-channel'));\n            currentArticleIndex = (currentArticleIndex + 1) % visibleArticles.length;\n            const target = document.getElementById('article-' + currentArticleIndex);\n            if (target) {\n                target.classList.add('active-channel');\n                target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });\n                const chText = String(currentArticleIndex + 1).padStart(2, '0');\n                chIndicator.textContent = 'CH-' + chText + ' // ' + activeTopicLabel;\n            }\n        });\n\n        scanDial.addEventListener('click', () => {\n            dialAngle2 += 60;\n            scanDial.style.transform = 'rotate(' + dialAngle2 + 'deg)';\n            scanMode = (scanMode + 1) % 3;\n            if (scanMode === 0) scanlines.style.opacity = '0.32';\n            if (scanMode === 1) scanlines.style.opacity = '0.12';\n            if (scanMode === 2) scanlines.style.opacity = '0';\n        });\n\n        powerBtn.addEventListener('click', () => {\n            crtScreen.classList.toggle('tv-off');\n            powerLed.classList.toggle('off');\n        });\n\n        /* SERBEST AEROSOL SPREY BOYA MOTORU */\n        const canvas = document.getElementById('sprayCanvas');\n        const ctx = canvas.getContext('2d');\n        const sprayCanBtn = document.getElementById('sprayCanBtn');\n        const sprayPaletteBar = document.getElementById('sprayPaletteBar');\n        const canColorBand = document.getElementById('canColorBand');\n        const swatches = document.querySelectorAll('.color-swatch');\n        const nozzleSizeBtn = document.getElementById('nozzleSizeBtn');\n        const clearCanvasBtn = document.getElementById('clearCanvasBtn');\n\n        let sprayEnabled = true;\n        let isSpraying = false;\n        let currentColor = '#38bdf8';\n        let mouseX = 0;\n        let mouseY = 0;\n        let holdTicks = 0;\n\n        const nozzlePresets = [\n            { label: 'İnce', radius: 14, density: 42 },\n            { label: 'Orta', radius: 24, density: 75 },\n            { label: 'Kalın', radius: 38, density: 120 }\n        ];\n        let nozzleIdx = 1;\n\n        function resizeCanvas() {\n            const tempUrl = canvas.toDataURL();\n            canvas.width = window.innerWidth;\n            canvas.height = window.innerHeight;\n            const img = new Image();\n            img.onload = () => ctx.drawImage(img, 0, 0);\n            img.src = tempUrl;\n        }\n\n        canvas.width = window.innerWidth;\n        canvas.height = window.innerHeight;\n\n        try {\n            const savedArt = localStorage.getItem('crt_wall_spray_art');\n            if (savedArt) {\n                const img = new Image();\n                img.onload = () => ctx.drawImage(img, 0, 0);\n                img.src = savedArt;\n            }\n        } catch (e) {}\n\n        window.addEventListener('resize', resizeCanvas);\n\n        function saveCanvas() {\n            try { localStorage.setItem('crt_wall_spray_art', canvas.toDataURL('image/png')); } catch (e) {}\n        }\n\n        sprayCanBtn.addEventListener('click', () => {\n            sprayEnabled = !sprayEnabled;\n            sprayCanBtn.classList.toggle('active', sprayEnabled);\n            sprayPaletteBar.classList.toggle('hidden', !sprayEnabled);\n            document.body.classList.toggle('spray-active', sprayEnabled);\n        });\n\n        swatches.forEach(swatch => {\n            swatch.addEventListener('click', () => {\n                swatches.forEach(s => s.classList.remove('selected'));\n                swatch.classList.add('selected');\n                currentColor = swatch.getAttribute('data-color');\n                canColorBand.style.backgroundColor = currentColor;\n                canColorBand.style.boxShadow = '0 0 10px ' + currentColor + '99';\n            });\n        });\n\n        nozzleSizeBtn.addEventListener('click', () => {\n            nozzleIdx = (nozzleIdx + 1) % nozzlePresets.length;\n            nozzleSizeBtn.textContent = nozzlePresets[nozzleIdx].label;\n        });\n\n        clearCanvasBtn.addEventListener('click', () => {\n            ctx.clearRect(0, 0, canvas.width, canvas.height);\n            try { localStorage.removeItem('crt_wall_spray_art'); } catch (e) {}\n        });\n\n        function sprayBurstAt(x, y) {\n            const preset = nozzlePresets[nozzleIdx];\n            ctx.fillStyle = currentColor;\n            for (let i = 0; i < preset.density; i++) {\n                const angle = Math.random() * Math.PI * 2;\n                const dist = Math.pow(Math.random(), 0.62) * preset.radius;\n                const px = x + Math.cos(angle) * dist;\n                const py = y + Math.sin(angle) * dist;\n                const dotSize = Math.random() < 0.75 ? 1.2 : 2.1;\n                ctx.globalAlpha = 0.16 + Math.random() * 0.28;\n                ctx.beginPath();\n                ctx.arc(px, py, dotSize, 0, Math.PI * 2);\n                ctx.fill();\n            }\n            if (holdTicks > 22 && Math.random() < 0.28) {\n                const dripX = x + (Math.random() - 0.5) * (preset.radius * 0.7);\n                const dripLen = 8 + Math.random() * 24;\n                ctx.globalAlpha = 0.45;\n                ctx.fillRect(dripX, y, 2, dripLen);\n            }\n            ctx.globalAlpha = 1;\n        }\n\n        function sprayLoop() {\n            if (isSpraying && sprayEnabled) { holdTicks++; sprayBurstAt(mouseX, mouseY); }\n            requestAnimationFrame(sprayLoop);\n        }\n        requestAnimationFrame(sprayLoop);\n\n        document.addEventListener('mousedown', (e) => {\n            if (e.button !== 0 || !sprayEnabled) return;\n            if (e.target.closest('.tv-wrapper') || e.target.closest('.wooden-desk') || e.target.closest('.spray-dock')) return;\n            isSpraying = true; holdTicks = 0; mouseX = e.clientX; mouseY = e.clientY;\n            sprayCanBtn.classList.add('spraying-now');\n            sprayBurstAt(mouseX, mouseY);\n        });\n\n        document.addEventListener('mousemove', (e) => {\n            if (!isSpraying) return;\n            const dx = e.clientX - mouseX; const dy = e.clientY - mouseY;\n            if (Math.hypot(dx, dy) > 6) holdTicks = 0;\n            mouseX = e.clientX; mouseY = e.clientY;\n        });\n\n        document.addEventListener('mouseup', () => {\n            if (isSpraying) { isSpraying = false; holdTicks = 0; sprayCanBtn.classList.remove('spraying-now'); saveCanvas(); }\n        });\n    </script>\n</body>\n</html>\n`;\n\nlet base64Html = Buffer.from(htmlContent).toString('base64');\n\nreturn [\n    {\n        json: {\n            isPrimary: true,\n            isWebhook: isWebhookRun,\n            targetFileName: 'Arastirma_Bulteni.html',\n            topic: activeTopic,\n            articles: formattedArticles,\n            telegramMessage: telegramMessage\n        },\n        binary: {\n            data: {\n                data: base64Html,\n                mimeType: 'text/html',\n                fileName: 'Arastirma_Bulteni.html',\n                fileExtension: 'html'\n            }\n        }\n    },\n    {\n        json: {\n            isPrimary: false,\n            isWebhook: isWebhookRun,\n            targetFileName: 'Yedek_' + todayIso + '.html'\n        },\n        binary: {\n            data: {\n                data: base64Html,\n                mimeType: 'text/html',\n                fileName: 'Yedek_' + todayIso + '.html',\n                fileExtension: 'html'\n            }\n        }\n    }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "e78ec428-a68f-4925-b3f9-8f94e436b40d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/proje/{{ $json.targetFileName }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "id": "4336642f-1282-46a4-9dab-2804f569fa77",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "path": "arxiv-radar",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        16,
+        -80
+      ],
+      "id": "760550dc-f1b9-434c-8671-a9adbe54340b",
+      "name": "Webhook",
+      "webhookId": "fde155e7-15e4-48b2-9e02-f9038d7ba32d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "98c55b68-31b2-48b6-9c74-52c6a9857789",
+              "leftValue": "={{ $json.isWebhook }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "236b214a-8527-4a81-8633-fbd2ad11b989",
+              "leftValue": "={{ $json.isPrimary }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        192
+      ],
+      "id": "ba30b201-b2d2-454d-8c02-c838bb07ec1b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"ok\", \"topic\": $json.topic, \"articles\": $json.articles } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1104,
+        176
+      ],
+      "id": "08ad86fa-47b8-4bfc-a216-9d4fe42bbe6f",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5d7a0e96-eb2f-4f59-aaad-9a27b54e8bac",
+              "leftValue": "={{ $json.isPrimary }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "25fe46ac-cfb8-4547-a0c0-c5e3f0c81cc1",
+              "leftValue": "={{ $json.isWebhook }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        -160
+      ],
+      "id": "f16d886b-8820-49ce-8b43-ec09d7638ddc",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "1484335444",
+        "text": "={{ $json.telegramMessage }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        -256
+      ],
+      "id": "32c9fd8e-dded-4944-8a3b-580855f8853a",
+      "name": "Send a text message",
+      "webhookId": "0dda3112-a369-4bf3-b558-880feab38d26",
+      "credentials": {
+        "telegramApi": {
+          "id": "p8Bi8dk9DyrrdZY2",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "XML": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "36cf99b9-2246-4de4-9bfe-f3fcedaae9f2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9ad1528972a9db34fb945c3d5220ba6b22eb2cd264ab4ba781eb05a5beb4ce38"
+  },
+  "nodeGroups": [],
+  "id": "JdxmJc8c1Ru6anIq",
+  "tags": []
+}

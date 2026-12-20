@@ -1,0 +1,1655 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akademik Yayın Radarı - CRT Stüdyo</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;600;700&family=Permanent+Marker&family=Rubik+Spray+Paint&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            font-family: 'Inter', sans-serif;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            position: relative;
+            background-color: #1b1310;
+            user-select: none;
+        }
+
+        body.spray-active {
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><circle cx='14' cy='14' r='10' fill='none' stroke='%23ffffff' stroke-width='1.5' stroke-dasharray='3 2'/><circle cx='14' cy='14' r='2' fill='%2338bdf8'/></svg>") 14 14, crosshair;
+        }
+
+        /* BELİRGİN ESKİMİŞ TUĞLA DUVAR */
+        .brick-wall {
+            position: fixed;
+            inset: 0;
+            z-index: -5;
+            background-color: #2b1b16;
+            background-image:
+                linear-gradient(335deg, rgba(16, 11, 9, 0.9) 23px, transparent 23px),
+                linear-gradient(155deg, rgba(22, 15, 12, 0.9) 23px, transparent 23px),
+                linear-gradient(335deg, rgba(16, 11, 9, 0.9) 23px, transparent 23px),
+                linear-gradient(155deg, rgba(22, 15, 12, 0.9) 23px, transparent 23px),
+                radial-gradient(circle at 25% 25%, rgba(138, 62, 43, 0.55), transparent 45%),
+                radial-gradient(circle at 78% 35%, rgba(112, 49, 34, 0.5), transparent 48%),
+                radial-gradient(circle at 50% 60%, rgba(92, 42, 30, 0.45), transparent 55%);
+            background-size: 64px 64px, 64px 64px, 64px 64px, 64px 64px, 100% 100%, 100% 100%, 100% 100%;
+            background-position: 0px 2px, 4px 38px, 32px 34px, 37px 6px, 0 0, 0 0, 0 0;
+        }
+
+        /* ARKA PLAN HAZIR SOYUT GRAFFİTİLER */
+        .graffiti-layer {
+            position: fixed;
+            inset: 0;
+            z-index: -4;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .tag {
+            position: absolute;
+            mix-blend-mode: lighten;
+            letter-spacing: 3px;
+            white-space: nowrap;
+        }
+
+        .tag-1 {
+            top: 3%;
+            left: 8%;
+            font-family: 'Rubik Spray Paint', cursive;
+            font-size: clamp(1.9rem, 3.2vw, 3rem);
+            color: rgba(56, 189, 248, 0.36);
+            transform: rotate(-6deg);
+            text-shadow: 3px 4px 0px rgba(12, 18, 28, 0.8);
+        }
+
+        .tag-2 {
+            top: 3.5%;
+            right: 4%;
+            font-family: 'Permanent Marker', cursive;
+            font-size: clamp(1.8rem, 3vw, 2.8rem);
+            color: rgba(244, 114, 182, 0.36);
+            transform: rotate(5deg);
+            text-shadow: 3px 3px 0px rgba(20, 10, 16, 0.8);
+        }
+
+        .tag-3 {
+            top: 36%;
+            left: 1.5%;
+            font-family: 'Permanent Marker', cursive;
+            font-size: clamp(1.3rem, 2.1vw, 1.9rem);
+            color: rgba(250, 204, 21, 0.32);
+            transform: rotate(-12deg);
+        }
+
+        .tag-4 {
+            top: 36%;
+            right: 1.5%;
+            font-family: 'Rubik Spray Paint', cursive;
+            font-size: clamp(1.4rem, 2.2vw, 2rem);
+            color: rgba(167, 139, 250, 0.35);
+            transform: rotate(9deg);
+        }
+
+        /* SERBEST SPREY BOYA TUVALİ */
+        #sprayCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -3;
+            pointer-events: none;
+        }
+
+        /* DUVAR SPOT AYDINLATMASI */
+        .wall-lighting {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background: 
+                radial-gradient(circle at 50% 42%, rgba(255, 224, 185, 0.14) 0%, rgba(20, 14, 11, 0.44) 65%, rgba(8, 6, 5, 0.84) 100%);
+            pointer-events: none;
+        }
+
+        /* SOL ÜST SPREY BOYA KUTUSU BUTONU VE ARAÇ ÇUBUĞU */
+        .spray-dock {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: default;
+        }
+
+        .spray-can-btn {
+            position: relative;
+            width: 44px;
+            height: 70px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 0;
+            filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.75));
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .spray-can-btn:hover {
+            transform: translateY(-2px) rotate(-4deg);
+        }
+
+        .spray-can-btn.active {
+            transform: rotate(-10deg) scale(1.04);
+        }
+
+        .can-nozzle {
+            width: 11px;
+            height: 8px;
+            background: #f8fafc;
+            border-radius: 2px 2px 0 0;
+            border: 1px solid #334155;
+            position: relative;
+            transition: transform 0.1s ease;
+        }
+
+        .can-nozzle::after {
+            content: '';
+            position: absolute;
+            right: 2px;
+            top: 2px;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #0f172a;
+        }
+
+        .spray-can-btn.spraying-now .can-nozzle {
+            transform: translateY(2px);
+        }
+
+        .can-dome {
+            width: 30px;
+            height: 10px;
+            background: linear-gradient(90deg, #64748b 0%, #e2e8f0 45%, #475569 100%);
+            border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+            border: 1px solid #1e293b;
+            border-bottom: none;
+        }
+
+        .can-body {
+            width: 34px;
+            height: 46px;
+            background: linear-gradient(90deg, #1e293b 0%, #475569 32%, #0f172a 100%);
+            border-radius: 3px 3px 5px 5px;
+            border: 1.5px solid #090d16;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .can-color-band {
+            width: 100%;
+            height: 13px;
+            background-color: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .can-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 6px #22c55e;
+        }
+
+        .spray-can-btn:not(.active) .can-status-dot {
+            background: #64748b;
+            box-shadow: none;
+        }
+
+        .spray-palette-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(13, 17, 24, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            padding: 7px 11px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .spray-palette-bar.hidden {
+            opacity: 0;
+            transform: translateX(-10px);
+            pointer-events: none;
+        }
+
+        .color-swatch {
+            width: 19px;
+            height: 19px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.18);
+        }
+
+        .color-swatch.selected {
+            border-color: #ffffff;
+            transform: scale(1.22);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.65);
+        }
+
+        .bar-divider {
+            width: 1px;
+            height: 18px;
+            background: rgba(148, 163, 184, 0.22);
+        }
+
+        .tool-chip {
+            background: rgba(30, 41, 59, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #cbd5e1;
+            padding: 5px 9px;
+            border-radius: 6px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tool-chip:hover {
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        .tool-chip.clear-btn:hover {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+        }
+
+        /* SAHNE KONTEYNERİ */
+        .studio-scene {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-top: 24px;
+            pointer-events: none;
+        }
+
+        /* ÖNE ÇEKİLMİŞ BÜYÜK TELEVİZYON GÖVDESİ */
+        .tv-wrapper {
+            width: 96%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 5;
+            margin-bottom: -14px;
+            filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.85));
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        .antenna-base {
+            position: relative;
+            width: 66px;
+            height: 16px;
+            background: radial-gradient(circle at 50% 30%, #3a3d42, #111315);
+            border-radius: 50% 50% 4px 4px / 100% 100% 4px 4px;
+            z-index: 1;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.2);
+        }
+
+        .antenna {
+            position: absolute;
+            bottom: 10px;
+            width: 3.5px;
+            height: 76px;
+            background: linear-gradient(90deg, #6b7280, #f3f4f6, #4b5563);
+            border-radius: 4px;
+            transform-origin: bottom center;
+            z-index: -1;
+        }
+
+        .antenna::after {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: -2px;
+            width: 7.5px;
+            height: 7.5px;
+            border-radius: 50%;
+            background: #d1d5db;
+            box-shadow: 0 0 6px rgba(255,255,255,0.5);
+        }
+
+        .antenna.left {
+            left: 22px;
+            transform: rotate(-48deg);
+        }
+
+        .antenna.right {
+            right: 22px;
+            transform: rotate(48deg);
+        }
+
+        .tv-cabinet {
+            width: 100%;
+            background: 
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.02) 0px,
+                    rgba(255, 255, 255, 0.02) 2px,
+                    rgba(0, 0, 0, 0.08) 2px,
+                    rgba(0, 0, 0, 0.08) 6px
+                ),
+                linear-gradient(145deg, #6b3e22 0%, #4a2813 55%, #2e1709 100%);
+            border-radius: 20px;
+            padding: 15px;
+            border: 3px solid #2b1508;
+            box-shadow: 
+                inset 0 2px 3px rgba(255, 200, 150, 0.25),
+                inset 0 -4px 10px rgba(0, 0, 0, 0.7);
+            display: grid;
+            grid-template-columns: 1fr 236px;
+            gap: 14px;
+            position: relative;
+        }
+
+        .screen-bezel {
+            background: linear-gradient(160deg, #dcd5c7 0%, #b8ae9c 100%);
+            border-radius: 18px;
+            padding: 10px;
+            box-shadow: 
+                inset 0 3px 8px rgba(0, 0, 0, 0.55),
+                0 2px 4px rgba(255, 255, 255, 0.15);
+            position: relative;
+        }
+
+        /* GENİŞLETİLMİŞ VE YÜKSELTİLMİŞ TÜPLÜ EKRAN */
+        .crt-screen {
+            background: radial-gradient(circle at 50% 45%, #111822 0%, #070a0f 85%, #030508 100%);
+            border-radius: 24px / 18px;
+            height: clamp(510px, 66vh, 660px);
+            position: relative;
+            overflow: hidden;
+            border: 5px solid #090b0e;
+            box-shadow: 
+                inset 0 0 36px rgba(0, 0, 0, 0.92),
+                0 0 26px rgba(56, 189, 248, 0.16);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .crt-screen.tv-off .screen-content {
+            opacity: 0;
+            transform: scaleY(0.005) scaleX(0.2);
+            transition: transform 0.25s ease-in, opacity 0.3s ease;
+        }
+
+        .crt-glare {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 38%;
+            height: 36%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 45%, transparent 70%);
+            border-radius: 20px 0 100% 0;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .crt-scanlines {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0) 0px,
+                rgba(255, 255, 255, 0) 3px,
+                rgba(0, 0, 0, 0.22) 4px,
+                rgba(0, 0, 0, 0.22) 5px
+            );
+            pointer-events: none;
+            z-index: 19;
+            opacity: 0.32;
+            transition: opacity 0.3s ease;
+        }
+
+        .screen-content {
+            position: relative;
+            z-index: 10;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 18px 24px;
+            transition: transform 0.3s ease-out, opacity 0.25s ease;
+        }
+
+        .broadcast-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .channel-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.96rem;
+            font-weight: 600;
+            color: #38bdf8;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        }
+
+        .live-dot {
+            width: 9px;
+            height: 9px;
+            background-color: #ef4444;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #ef4444;
+            animation: pulseDot 1.6s infinite;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* ARŞİV / TARİH FİLTRESİ VE YEDEK İNDİRME ARAÇLARI */
+        .archive-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .date-select {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            color: #f8fafc;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.8rem;
+            padding: 5px 10px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .date-select:focus {
+            border-color: #38bdf8;
+        }
+
+        .backup-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #34d399;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .backup-btn:hover {
+            background: #10b981;
+            color: #06130e;
+        }
+
+        .timestamp-box {
+            font-size: 0.78rem;
+            color: #cbd5e1;
+            background: rgba(15, 23, 42, 0.92);
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+
+        .articles-feed {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            scroll-behavior: smooth;
+        }
+
+        .articles-feed::-webkit-scrollbar {
+            width: 7px;
+        }
+        .articles-feed::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.55);
+            border-radius: 4px;
+        }
+        .articles-feed::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.45);
+            border-radius: 4px;
+        }
+        .articles-feed::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.75);
+        }
+
+        .article-item {
+            background: rgba(19, 28, 41, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-left: 4px solid #38bdf8;
+            border-radius: 8px;
+            padding: 18px 22px;
+            transition: all 0.25s ease;
+        }
+
+        .article-item:hover, .article-item.active-channel {
+            background: rgba(28, 42, 61, 0.98);
+            border-color: rgba(56, 189, 248, 0.55);
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+        }
+
+        .article-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.84rem;
+            color: #94a3b8;
+            margin-bottom: 7px;
+        }
+
+        .article-ch {
+            color: #38bdf8;
+            font-weight: 600;
+        }
+
+        .article-topic-pill {
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+
+        .article-title {
+            font-size: 1.22rem;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.42;
+            margin-bottom: 10px;
+        }
+
+        .article-summary {
+            font-size: 1.01rem;
+            color: #e2e8f0;
+            line-height: 1.62;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .article-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #38bdf8;
+            text-decoration: none;
+            padding: 7px 14px;
+            border-radius: 6px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            transition: all 0.2s ease;
+        }
+
+        .article-link:hover {
+            background: #38bdf8;
+            color: #090d16;
+        }
+
+        /* SAĞ KONTROL PANELİ (DÜĞMELER + MİNİ CHAT TERMİNALİ) */
+        .control-panel {
+            background: linear-gradient(180deg, #522d16 0%, #381d0c 100%);
+            border-radius: 14px;
+            padding: 12px 10px;
+            border: 2px solid #261206;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        /* Üst: Kanal ve Frekans Düğmeleri Yan Yana */
+        .dials-box {
+            width: 100%;
+            background: rgba(20, 10, 4, 0.48);
+            border: 1px solid rgba(255, 200, 150, 0.12);
+            border-radius: 10px;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-around;
+            gap: 8px;
+        }
+
+        .dial-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .dial-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.62rem;
+            letter-spacing: 1px;
+            color: #d6c7b2;
+            text-transform: uppercase;
+        }
+
+        .rotary-dial {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #f3f4f6, #9ca3af 65%, #4b5563 100%);
+            border: 3px solid #1f2937;
+            box-shadow: 
+                0 4px 8px rgba(0, 0, 0, 0.65),
+                inset 0 2px 4px #ffffff;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .rotary-dial::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4.5px;
+            height: 15px;
+            background: #111827;
+            border-radius: 3px;
+        }
+
+        /* ORTA: HOPARLÖR IZGARASI YERİNE RETRO CHAT / KEYWORD TERMİNALİ */
+        .terminal-chat-module {
+            width: 100%;
+            flex: 1;
+            background: #0b0f17;
+            border: 2.5px solid #1c1008;
+            border-radius: 10px;
+            box-shadow: 
+                inset 0 0 18px rgba(0, 0, 0, 0.95),
+                0 1px 0 rgba(255, 200, 150, 0.14);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: text;
+        }
+
+        /* İnce Üst Hoparlör Havalandırma Izgarası */
+        .mini-speaker-vent {
+            height: 16px;
+            width: 100%;
+            background-color: #1a0d05;
+            background-image: radial-gradient(#060301 1.6px, transparent 1.6px);
+            background-size: 5px 5px;
+            border-bottom: 1px solid #29160a;
+        }
+
+        .terminal-topbar {
+            background: #131b29;
+            padding: 6px 9px;
+            border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #38bdf8;
+        }
+
+        .chat-history {
+            flex: 1;
+            min-height: 145px;
+            max-height: 230px;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.72rem;
+            line-height: 1.4;
+        }
+
+        .chat-history::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-history::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 3px;
+        }
+
+        .chat-msg {
+            padding: 6px 8px;
+            border-radius: 6px;
+            word-break: break-word;
+        }
+
+        .chat-msg.bot {
+            background: rgba(30, 41, 59, 0.75);
+            color: #cbd5e1;
+            border-left: 2.5px solid #38bdf8;
+        }
+
+        .chat-msg.user {
+            background: rgba(56, 189, 248, 0.16);
+            color: #f8fafc;
+            border-right: 2.5px solid #34d399;
+            text-align: right;
+        }
+
+        .chat-msg.error {
+            background: rgba(239, 68, 68, 0.16);
+            color: #fca5a5;
+            border-left: 2.5px solid #ef4444;
+        }
+
+        .terminal-input-area {
+            padding: 8px;
+            background: #0f1521;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .keyword-input {
+            width: 100%;
+            background: #06090f;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 6px;
+            padding: 7px 9px;
+            color: #ffffff;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.76rem;
+            outline: none;
+        }
+
+        .keyword-input:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.25);
+        }
+
+        .terminal-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .run-query-btn {
+            flex: 1;
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            border: none;
+            border-radius: 6px;
+            padding: 7px 8px;
+            color: #06101c;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: filter 0.2s ease, transform 0.1s ease;
+        }
+
+        .run-query-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .run-query-btn:active {
+            transform: scale(0.97);
+        }
+
+        .run-query-btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .reset-archive-btn {
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            border-radius: 6px;
+            padding: 0 8px;
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .reset-archive-btn:hover {
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        /* ALT GÜÇ DÜĞMESİ */
+        .power-strip {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            padding-top: 2px;
+        }
+
+        .power-led {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 10px #22c55e;
+            transition: all 0.3s ease;
+        }
+
+        .power-led.off {
+            background: #475569;
+            box-shadow: none;
+        }
+
+        .power-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #475569, #0f172a);
+            border: 2px solid #000;
+            color: #e2e8f0;
+            font-size: 0.68rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.7);
+        }
+
+        .power-btn:active {
+            transform: scale(0.92);
+        }
+
+        .tv-legs {
+            width: 84%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 16px;
+            margin-top: -2px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .leg {
+            width: 22px;
+            height: 36px;
+            background: linear-gradient(90deg, #3b200e, #66391d, #291407);
+            border-radius: 0 0 5px 5px;
+            position: relative;
+        }
+
+        .leg::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: -14px;
+            width: 50px;
+            height: 10px;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.88) 0%, transparent 75%);
+            border-radius: 50%;
+            z-index: -1;
+        }
+
+        .leg.left { transform: rotate(11deg); }
+        .leg.right { transform: rotate(-11deg); }
+
+        /* AHŞAP MASA */
+        .wooden-desk {
+            width: 100%;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        .desk-surface {
+            width: 114%;
+            height: 62px;
+            background:
+                radial-gradient(ellipse 38% 55% at 46% 35%, rgba(56, 189, 248, 0.14) 0%, transparent 75%),
+                radial-gradient(ellipse 48% 45% at 50% 42%, rgba(0, 0, 0, 0.72) 0%, transparent 80%),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.02) 0px,
+                    rgba(255, 255, 255, 0.02) 3px,
+                    rgba(0, 0, 0, 0.12) 3px,
+                    rgba(0, 0, 0, 0.12) 9px
+                ),
+                linear-gradient(180deg, #2b180e 0%, #462716 45%, #59331d 100%);
+            transform: perspective(440px) rotateX(32deg);
+            transform-origin: bottom center;
+            border-top: 2px solid rgba(255, 210, 170, 0.12);
+            box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.6);
+        }
+
+        .desk-front-edge {
+            width: 100%;
+            height: 30px;
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.02) 0px,
+                    rgba(255, 255, 255, 0.02) 2px,
+                    rgba(0, 0, 0, 0.14) 2px,
+                    rgba(0, 0, 0, 0.14) 8px
+                ),
+                linear-gradient(180deg, #633920 0%, #3d2111 40%, #1f1007 100%);
+            border-top: 2px solid rgba(255, 215, 180, 0.22);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.95);
+        }
+
+        .desk-underbody {
+            width: 100%;
+            height: 30px;
+            background: linear-gradient(180deg, #0d0704 0%, #050302 100%);
+        }
+
+        @media (max-width: 900px) {
+            .tv-cabinet {
+                grid-template-columns: 1fr;
+            }
+            .crt-screen {
+                height: 460px;
+            }
+        }
+    </style>
+</head>
+<body class="spray-active">
+    <!-- Duvar, Graffiti ve Serbest Sprey Boya Katmanları -->
+    <div class="brick-wall"></div>
+    <div class="graffiti-layer">
+        <span class="tag tag-1">XZK-94</span>
+        <span class="tag tag-2">QVRØX</span>
+        <span class="tag tag-3">ZTRQ // 07</span>
+        <span class="tag tag-4">VXL-88</span>
+    </div>
+    <canvas id="sprayCanvas"></canvas>
+    <div class="wall-lighting"></div>
+
+    <!-- Sol Üst Sprey Boya Kutusu Butonu ve Renk Paleti -->
+    <div class="spray-dock" id="sprayDock">
+        <button class="spray-can-btn active" id="sprayCanBtn" title="Sprey Boya Modunu Aç / Kapat">
+            <div class="can-nozzle"></div>
+            <div class="can-dome"></div>
+            <div class="can-body">
+                <div class="can-status-dot"></div>
+                <div class="can-color-band" id="canColorBand"></div>
+                <i class="fa-solid fa-spray-can" style="font-size: 0.7rem; color: #94a3b8;"></i>
+            </div>
+        </button>
+
+        <div class="spray-palette-bar" id="sprayPaletteBar">
+            <span class="color-swatch selected" data-color="#38bdf8" style="background:#38bdf8;" title="Neon Mavi"></span>
+            <span class="color-swatch" data-color="#f472b6" style="background:#f472b6;" title="Pembe"></span>
+            <span class="color-swatch" data-color="#facc15" style="background:#facc15;" title="Sarı"></span>
+            <span class="color-swatch" data-color="#34d399" style="background:#34d399;" title="Yeşil"></span>
+            <span class="color-swatch" data-color="#fb923c" style="background:#fb923c;" title="Turuncu"></span>
+            <span class="color-swatch" data-color="#f8fafc" style="background:#f8fafc;" title="Beyaz"></span>
+            <div class="bar-divider"></div>
+            <button class="tool-chip" id="nozzleSizeBtn" title="Uç Kalınlığı">Orta</button>
+            <button class="tool-chip clear-btn" id="clearCanvasBtn" title="Boyanan Duvarı Temizle">Temizle</button>
+        </div>
+    </div>
+
+    <div class="studio-scene">
+        <div class="tv-wrapper">
+            <div class="antenna-base">
+                <div class="antenna left"></div>
+                <div class="antenna right"></div>
+            </div>
+
+            <div class="tv-cabinet">
+                <!-- Sol: Ana Tüplü Ekran -->
+                <div class="screen-bezel">
+                    <div class="crt-screen" id="crtScreen">
+                        <div class="crt-glare"></div>
+                        <div class="crt-scanlines" id="scanlines"></div>
+                        
+                        <div class="screen-content">
+                            <div class="broadcast-header">
+                                <div class="channel-badge">
+                                    <span class="live-dot"></span>
+                                    <span id="chIndicator">CH-01 // ARXIV LİTERATÜR YAYINI</span>
+                                </div>
+
+                                <div class="archive-controls">
+                                    <select id="dateFilter" class="date-select" title="Geçmiş Tarihli Yedeklere Göre Filtrele">
+                                        <option value="ALL">Tüm Tarihler (Arşiv)</option>
+                                    </select>
+                                    <button id="downloadBackupBtn" class="backup-btn" title="Mevcut Bülteni HTML Yedeği Olarak İndir">
+                                        <i class="fa-solid fa-floppy-disk"></i> Yedek İndir
+                                    </button>
+                                    <div class="timestamp-box">
+                                        <i class="fa-regular fa-clock"></i> 23.11.2026 11:36:24
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="articles-feed" id="articlesFeed"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ: Kontrol Paneli ve Canlı Anahtar Kelime Chat Terminali -->
+                <div class="control-panel">
+                    <div class="dials-box">
+                        <div class="dial-unit">
+                            <div class="rotary-dial" id="channelDial" title="Sonraki Makaleye Geç"></div>
+                            <span class="dial-label">KANAL</span>
+                        </div>
+                        <div class="dial-unit">
+                            <div class="rotary-dial" id="scanDial" title="Tarama Çizgilerini Ayarla"></div>
+                            <span class="dial-label">FREKANS</span>
+                        </div>
+                    </div>
+
+                    <!-- Hoparlör Alanındaki Canlı Sorgu & Chat Terminali -->
+                    <div class="terminal-chat-module">
+                        <div class="mini-speaker-vent"></div>
+                        <div class="terminal-topbar">
+                            <span><i class="fa-solid fa-terminal"></i> ARXIV SORGU</span>
+                            <span id="articleCountBadge">0 KAYIT</span>
+                        </div>
+                        <div class="chat-history" id="chatHistory">
+                            <div class="chat-msg bot">Sistem hazır. Konu veya anahtar kelime yazıp <b>Çalıştır</b> butonuna basın.</div>
+                        </div>
+                        <div class="terminal-input-area">
+                            <input type="text" id="keywordInput" class="keyword-input" placeholder="Örn: cyber security" autocomplete="off">
+                            <div class="terminal-actions">
+                                <button id="runQueryBtn" class="run-query-btn">
+                                    <i class="fa-solid fa-play"></i> ÇALIŞTIR
+                                </button>
+                                <button id="resetArchiveBtn" class="reset-archive-btn" title="Kayıtlı Tüm Arşive Dön">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="power-strip">
+                        <div class="power-led" id="powerLed"></div>
+                        <button class="power-btn" id="powerBtn" title="TV Aç / Kapat">
+                            <i class="fa-solid fa-power-off"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tv-legs">
+                <div class="leg left"></div>
+                <div class="leg right"></div>
+            </div>
+        </div>
+
+        <!-- Ahşap Masa -->
+        <div class="wooden-desk">
+            <div class="desk-surface"></div>
+            <div class="desk-front-edge"></div>
+            <div class="desk-underbody"></div>
+        </div>
+    </div>
+
+    <script>
+        const initialArticles = [{"id":"http://arxiv.org/abs/2611.27983v1","link":"http://arxiv.org/abs/2611.27983v1","title":"Optimal Linear Regression Without a Variance","date":"20.11.2026","isoDate":"2026-11-20","summary":"We study high-probability linear regression in the infinite variance regime, wherecthe regression noise has only a finite conditional $α$-moment $ν$ for some unknown $α\\in(1,2)$, and the covariates may only have finite moments up to a given order (e.g., 4th moment). We give a black-box reduction that converts finite-variance regression procedures into weak-moment procedures. The reduction is based on empirical residual pruning and is agnostic to the moment exponent, the noise scale, the covariance, and the design moment. Under a finite fourth-moment condition on the covariates, any finite-variance subroutine attaining the sub-Gaussian rate yields the following when the number of samples $n$ is above a suitably defined threshold: Without knowing $α$ or $ν$, we have with probability at least $1-δ$ that $ \\|\\widehatθ-θ^*\\|_Σ \\lesssim_α ν^{1/α} \\big(\\frac{d+\\log(1/δ)}{n}\\big)^{\\frac{α-1}α}, $ where $d$ is the dimension, $Σ$ is the covariate covariance matrix, and $\\|v\\|_Σ:=(v^\\topΣv)^{1/2}$. We further prove a matching minimax lower bound that holds under the same conditions. The reduction is computationally efficient whenever the finite-variance subroutine is. We also obtain a distribution-free prediction guarantee under a bounded raw $α$-moment assumption on the response, and give an analogous $α$-agnostic reduction for mean estimation.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27978v1","link":"http://arxiv.org/abs/2611.27978v1","title":"A Methodologically Rigorous Benchmark of Linear Regression,RNN, and LSTM for S&P 500 Forecasting:Identifying Sources of Performance Inflation in Financial DeepLearning","date":"20.11.2026","isoDate":"2026-11-20","summary":"This study examines one-day-ahead forecasting of the S&P 500 closing level using a 2006-2025 dataset that includes fundamental price data, macroeconomic indicators, and engineered technical features. We benchmark three model families, namely linear regression, vanilla recurrent neural networks (RNN), and long short-term memory networks (LSTM), within a unified preprocessing and chronological evaluation pipeline. A central contribution of this work is a methodological audit of common practices in the deep-learning-for-stock-prediction literature. We identify three sources of result inflation that frequently appear in published methodologies: wavelet-denoised evaluation targets, the absence of a naive persistence baseline, and best-of-N replicate reporting. We then re-evaluate all model families under a corrected protocol that controls for each. Performance is reported using root mean squared error, mean absolute percentage error, and the Pearson correlation coefficient, averaged across N = 30 independent replicates per configuration. We compare models on accuracy, stability across replicates, and architectural depth sensitivity, using the naive persistence forecast (predicting today's close as tomorrow's close) as a primary baseline against which all candidate models must demonstrate improvement.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27973v1","link":"http://arxiv.org/abs/2611.27973v1","title":"MemOnce: A Scalable Memory Architecture for Large Language Models","date":"20.11.2026","isoDate":"2026-11-20","summary":"Deploying large language models (LLMs) in long-horizon and continual interactions requires maintaining reusable memory states for future inference, posing challenges for existing architectures. Standard Transformers accumulate layer-wise, token-level KV caches, incurring linear GPU memory growth and quadratic computational complexity as the context expands. In contrast, linear-time architectures compress history into fixed-size states, but struggle to retain fine-grained details. We introduce MemOnce, a foundation architecture that learns scalable memory states for language models. MemOnce is based on two core designs: (a) Memory encoder-decoder: it caches only a small subset of final-layer hidden states as compact memory representations and dynamically decodes them back into KV caches for attention layers; (b) Memory sparse attention: for each continual input, MemOnce adaptively retrieves relevant memory representations, with the sparse indices computed only once across layers. Coupling these two designs enables efficient on-the-fly memory loading and KV cache decoding, drastically reducing the GPU memory footprint and achieving linear-time complexity. We conduct extensive experiments to show that MemOnce outperforms Transformers and other architectures across varying model sizes, context lengths, and training paradigms (pretraining and post-training adaptation). In particular, adapting Qwen3.5-4B with MemOnce reduces memory state cache by 1313$\\times$ and prefill latency by 6.9$\\times$ at 1M context, and improves throughput by 3.5$\\times$ and overall memory performance by +5.77%. Finally, MemOnce generalizes zero-shot to downstream representation tasks, achieving competitive results against specialized models.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27970v1","link":"http://arxiv.org/abs/2611.27970v1","title":"On the Complete Feature Set for ADHD Classification in Children and Adolescents Based on EEG Signals","date":"20.11.2026","isoDate":"2026-11-20","summary":"Attention-deficit/hyperactivity disorder is a neurodevelopmental condition that can affect attention, activity and impulse control. Electroencephalography (EEG) records brain activity as children and adolescents perform cognitive tasks. However, comparing features derived from these recordings requires consistent signal preparation, shared analysis windows and documented quality decisions. We curated 669 existing BALLADEER recordings from 156 participants across five task conditions so that researchers can compare seven EEG feature families on the same time intervals for each participant and task. The dataset links continuous signals to precomputed measurements from 115 feature definitions or templates and records the quality decisions made for each recording. Analyses must still account for repeated measurements within participants, residual artefacts and differences between acquisition systems. Technical validation covered signal integrity, numerical checks on feature estimators and completeness of the released files. In every task, the median proportion of recording time retained after preprocessing was 100%. To illustrate reuse, we report saved participant-held-out evaluations comparing XGBoost using all seven families on eight-second windows with a predictor based only on recruitment-group prevalence in the training fold. Recruitment-group discrimination was stronger in Robots than in the three Slackline conditions. These descriptive results from overlapping cohorts do not establish diagnostic validity. The dataset, curation software and aggregate results for the predictive example are publicly available.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27967v1","link":"http://arxiv.org/abs/2611.27967v1","title":"Task2Hand: A Contact-Grounded Skill for Parametric Dexterous-Hand Morphology Design","date":"20.11.2026","isoDate":"2026-11-20","summary":"Dexterous hand design demands repeated expert work across geometry, robot-description code, collision debugging, grasp initialization, and policy training. We present Task2Hand, a Skill: a specification package that turns a functional manipulation brief into a parameterized hand model and routes every candidate through cost-ordered contact, dynamics, and learning gates. Each gate returns a status and an evidence record; on failure, the Skill records the earliest blocker, revises one bounded parameter group, and reruns the cheaper gates. The agent generates, validates, and trains autonomously within declared bounds, and escalates trade-offs, plateaus, and conflicting evidence to a human who sets the next design direction. An evidence-driven design trajectory for bidirectional in-hand manipulation yielded SAGE Hand (Skill-Aware Generative Embodiment): four fingers, 16 actuated DoF, an integrated guiding palm, compact roots, cylindrical tips, and a collision-cleared opposable thumb. Under a matched training protocol, SAGE Hand reaches 45.6% task success on a hexagonal prism against 37.3% for the LEAP hand, and 70.8% on a bicolor cylinder against 51.6%. Dense simulated tactile input more than halves the cylinder drop rate. In a controlled iteration study, the Skill path preserves capture at 164/165 trials while the path without the Skill degrades to 14/165, confirming that the gates act as a regression guard during refinement. Accepted candidates pack with URDF/MJCF, metrics, checkpoints, and a provenance manifest.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27964v1","link":"http://arxiv.org/abs/2611.27964v1","title":"Your Camera Can Hear You: Side-Channel Acoustic Eavesdropping via Android Camera2 Metadata","date":"20.11.2026","isoDate":"2026-11-20","summary":"To prevent motion sensors from acting as covert microphones, Android 12+ caps SensorManager gyroscope and accelerometer rates at 200 Hz by default, requires HIGH_SAMPLING_RATE_SENSORS for higher rates, and throttles sensors back to 200 Hz when the microphone toggle is off. We show that Android's Camera2 subsystem bypasses these defenses. During an active Camera2 session, Camera HAL stabilization pipelines record high-rate gyroscope measurements and export them via vendor CaptureResult metadata. Loudspeaker speech excites chassis vibrations that couple into this path. Across 50 smartphones (2020-2026) from 10 vendors, 37 expose gyroscope metadata via Camera2, and 26 exceed 200 Hz--including six flagship models at 800-1000 Hz, double SensorManager's 400-500 Hz ceiling. This channel requires neither RECORD_AUDIO nor HIGH_SAMPLING_RATE_SENSORS and defeats privacy switches: turning off the microphone toggle does not throttle metadata, and turning off the camera toggle blanks only video frames while 800-1000 Hz metadata keeps streaming. To build a zero-profiling attack that generalizes to unseen phones, we introduce Source-to-Leakage Learning (S2L). Prior attacks train on real sensor traces, entangling speech with a specific phone's mechanical resonances and sampling rate. S2L decouples speech content from hardware acoustics using a physics-constrained forward simulator. Trained exclusively on simulated leakage without target-phone traces, our universal recognizer CamEar achieves 52.1% mean word accuracy (up to 61.8%) and 74.3% character accuracy (up to 80.7%) across the six 800-1000 Hz phones. In contrast, ISpyU models fine-tuned on real target-phone data drop to 25.9% word accuracy on unseen phones; CamEar improves cross-device accuracy by 101.4% and outperforms ISpyU's same-device models on every tested phone.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27962v1","link":"http://arxiv.org/abs/2611.27962v1","title":"Model Carving: Training Transformers That Optimize Their Own Topology","date":"20.11.2026","isoDate":"2026-11-20","summary":"Machine learning has largely kept separate the choice of architecture and the process of training. A classic Transformer, for instance, trains a fixed set of attention and MLP sublayers at every layer, in the same order, and optimizes the weights within. This uniformity is a convention rather than a principled design choice, and it is likely suboptimal: the best architecture for a given task may be smaller, more efficient, and far from uniform. We believe that, ideally, training itself should shape the model's topology. To this end, we introduce Model Carving, which learns both a Transformer's weights and its architecture in a single run. By applying learnable, scalar gates to each sublayer, we allow the training loss to remove the model's own components during training -- freeing a smaller heterogeneous network inside. We evaluate Model Carving by pre-training standard Transformers from 140M to 2.7B parameters and looped Transformers from 140M to 1.3B. At equal training compute, carved models reach a lower validation loss than dense models trained with up to 1.7 times more compute. Furthermore, carved models also outperform size-matched models produced by pruning or distillation, suggesting that the best way to obtain small models for edge devices is to carve them during training, not to compress a large one afterwards. This advantage both grows with scale and carries over to downstream tasks such as few-shot evaluation and generation. Because the removed sublayers no longer run, carved models also cost up to 34% fewer FLOPs per token and decode up to 1.6 times faster without cost in quality. Our results show that architecture, like weights, should be learned and not fixed in advance, and that inside every large transformer is a smaller, faster, stronger one waiting to be carved out.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27959v1","link":"http://arxiv.org/abs/2611.27959v1","title":"Ranking-Preserving Coreset Selection for Efficient Evolutionary Hyperparameter Optimization","date":"20.11.2026","isoDate":"2026-11-20","summary":"Hyperparameter optimization (HPO) is essential for high predictive performance, but its computational cost becomes prohibitive when candidate configurations require repeated training on large datasets. This paper proposes a ranking-preserving coreset (RPC) selection framework for accelerating evolutionary HPO. The method constructs a compact coreset that preserves the relative ranking of hyperparameter configurations observed on the full training data. Coreset selection is formulated as an evolutionary optimization problem that maximizes Spearman rank correlation between full-data and subset-based configuration rankings while penalizing subset size. The selected coreset is then used for HPO with three evolutionary algorithms: Genetic Algorithm (GA), Cross-generational elitist Selection, Heterogeneous Recombination and Cataclysmic Mutation (CHC), and Particle Swarm Optimization (PSO). Experiments on seven tabular, two text, and two image benchmark datasets show that RPC substantially reduces HPO time while maintaining test accuracy comparable to full-dataset HPO across decision tree, text classification, and image classification tasks. Across datasets and optimizers, HPO-stage speedups range from approximately 1.14x to 8.80x, while the one-time coreset construction cost is accounted for separately through end-to-end runtime and break-even analysis. On 20 held-out configurations excluded from coreset construction, RPC achieves higher ranking correlation than same-size random sampling on 8 of 11 datasets (dataset-level Wilcoxon signed-rank test, p = 0.014). These results show that ranking preservation extends beyond the configurations used during selection. The one-time construction cost can be amortized when the coreset is reused across HPO runs.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27955v1","link":"http://arxiv.org/abs/2611.27955v1","title":"Molecular structure breaks universality in screening behavior of electrolyte solutions","date":"20.11.2026","isoDate":"2026-11-20","summary":"Electrostatic screening is one of the most fundamental phenomena in electrolyte solutions. While dilute electrolytes are described by the universal Debye--Hückel theory, recent experiments have reported an apparently universal scaling law for screening lengths in concentrated electrolytes, fueling ongoing debate over anomalous underscreening. Yet, liquid state theory has been unable to determine whether molecular details of the solvent, the ions, or both should preserve or break such universality. Using machine-learned classical density functional theory, we compute numerically exact decay lengths across a hierarchy of electrolyte models of increasing molecular complexity. We find that molecular details qualitatively reshape screening: solvent attraction generates a new monotonic decay mode, solvent polarity produces re-entrant behavior, and ionic structure alone can drastically alter screening-length exponents. Consequently, no single scaling law describes screening universally across these molecularly distinct electrolytes. Our results challenge equilibrium interpretations of experimentally observed universality in concentrated electrolytes.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27954v1","link":"http://arxiv.org/abs/2611.27954v1","title":"Recovering buoyancy-glitch parameters in low-luminosity red giants from global stellar properties with machine learning","date":"20.11.2026","isoDate":"2026-11-20","summary":"Buoyancy glitches in red giants provide localized information on the interior structure near the base of the convective envelope, but their properties are typically inferred from dedicated seismic modelling rather than global properties, limiting large-sample applications. We investigate whether the buoyancy-glitch amplitude ($A_g$), location ($W_{\\rm g}^{\\star}$), and width ($D_g$) can be recovered from global stellar properties using gradient-boosted tree regressors (XGBoost and LightGBM). The models were trained on a grid of 12580 synthetic stellar models of low-luminosity red giants, with target parameters derived from fits to the local buoyancy frequency profile. We find that $W_{\\rm g}^{\\star}$ and $D_g$ exhibit excellent recoverability, achieving test-set $\\mathcal{R}^2$ values of 0.98 and 0.97, respectively. In contrast, $A_g$ shows moderate recoverability overall ($\\mathcal{R}^2=0.68$). This reduced recoverability of $A_g$ is concentrated in the large frequency separation range $Δν= 4.6$--$18.9\\,μ$Hz, where the glitch resides in the evanescent-zone transition between the convective envelope and the gravity-mode cavity, increasing intrinsic scatter. SHAP analysis shows that $ν_{\\rm max}$ and $T_{\\rm eff}$ dominate the predictions across all targets, indicating that the regressors rely primarily on evolutionary state. While $W_{\\rm g}^{\\star}$ and $D_g$ are tightly constrained by global evolutionary trends, the lower recoverability of $A_g$ reflects localized structural complexity associated with red-giant evolution. Overall, for the synthetic grid adopted here, these results indicate that global properties provide a direct estimate of the buoyancy-glitch parameters and a way to prioritise dedicated mixed-mode inversions for large asteroseismic samples such as Kepler and PLATO.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27953v1","link":"http://arxiv.org/abs/2611.27953v1","title":"Real-time neuromorphic audio and vision perception for autonomous robotic applications: Integration and experimental evaluation on a rover platform","date":"20.11.2026","isoDate":"2026-11-20","summary":"Neuromorphic sensing and computing offer a promising alternative to conventional deep learning pipelines for mobile robots, where perception must run continuously under tight latency and energy constraints. However, most neuromorphic solutions are still evaluated offline or on isolated benchmarks, and their integration into complete robotic systems remains largely unexplored. In this technical report, a four-wheel rover platform is presented that combines three real-time perception pipelines: a classical audio tagging pipeline based on Pretrained Audio Neural Networks (PANNs) running on an NVIDIA Jetson GPU, a neuromorphic audio pipeline in which a spiking neural network (SNN) is deployed on the SynSense Xylo Audio~2 chip, and a neuromorphic vision pipeline in which events from an event-based camera are processed by the SpikeYOLO spiking detector for traffic cone detection. On the Xylo chip, the whole processing chain---from the microphone signal to the classification of low- and high-pitched sounds---is performed on-chip, while the host only configures the device and reads the output neurons. All models are deployed as containerised services and integrated through ROS~2, and a configurable action dispatcher maps the detected classes to robot behaviours, closing the loop between perception and actuation. The platform is demonstrated in a proof-of-concept scenario in which the robot reacts to sound classes detected by both audio pipelines and detects traffic cones with the event camera, showing the feasibility of integrating neuromorphic hardware into a multimodal robotic platform operating in real time.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27951v1","link":"http://arxiv.org/abs/2611.27951v1","title":"Topology Hub Optimal Transport: Eliminating Long Context Dilution at Flash Speed","date":"20.11.2026","isoDate":"2026-11-20","summary":"Long-context models use sparse or structured attention to avoid quadratic cost, yet retrieving a small set of relevant facts embedded among hundreds of thousands of distractors degrades as normalization mass disperses with length. Hub-and-spoke optimal transport (OT) replaces the dense $L \\times L$ matrix with a linear-size graph over local windows and $K$ shared hubs balanced by Sinkhorn scaling. Building on block-wise tail refinement and fixed-support transport topology (arXiv:2605.08123, arXiv:2609.07954), we introduce Topology Hub Optimal Transport (THOT): (1) bounded-support capacity gating via simplex sparsemax ($O(L\\log L)$) or sorting-free token-local thresholded ReLU ($O(L)$), driving excess distractor mass to zero; (2) a three-sweep $1+2$ annealed row-closed Sinkhorn schedule that damps bipartite residuals; (3) an exact rank-$(D+2R+1)$ One-Reference-Tile adjoint in batched split-factor Triton kernels (BF16 Tensor Cores, FP32 potentials); and (4) a chunked exclusive-prefix causal variant with verified zero future leakage. On NVIDIA L4, sparsemax THOT trained at $L=128$ reaches 97.40% zero-shot recall of fixed bindings at $L=262{,}144$ under pure task loss ($α=0$) and 98.83% at $α=0.05$ (matched by $O(L)$ thresholded ReLU at $α=0.05$, vs. 80.60% at $α=0$), while softmax-gated hub OT drops to 3.52%. In bidirectional operator microbenchmarks, our kernel runs forward+VJP in 100.1 ms at $H=8, D=64, L=262\\mathrm{K}$ (2.2x faster with 4.0x smaller compiler temporaries than latent softmax) and 1.34 ms vs. 4.37 ms for cuDNN FlashAttention at $L=4{,}096$; multi-layer LM runs use the unfused path. Zero-shot WikiText-103 multi-needle retrieval hits 100.00% (128/128 queries at $L=65\\mathrm{K}$) vs. 0.78% for short-trained RoPE FlashAttention, and compact 4-layer WikiText-4K runs show modest causal and masked LM gains.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27946v1","link":"http://arxiv.org/abs/2611.27946v1","title":"The Optimal Sample Complexity of Agnostic PAC Learning for Partial Concept Classes","date":"20.11.2026","isoDate":"2026-11-20","summary":"Let $\\mathcal H\\subseteq\\{-1,+1,\\star\\}^{\\mathcal X}$ be a partial concept class of finite VC dimension $d$. We construct a deterministic agnostic PAC learner that, for every $\\varepsilon,δ\\in(0,1)$, uses $O((d+\\log(1/δ))/\\varepsilon^2)$ i.i.d. examples from an arbitrary distribution $\\mathcal D$ over $\\mathcal X\\times\\{-1,+1\\}$ and returns a total concept $\\hat h:\\mathcal X\\to\\{-1,+1\\}$ satisfying $\\text{er}_{\\mathcal D}(\\hat h)\\leq \\min_{h\\in\\mathcal H}\\text{er}_{\\mathcal D}(h)+\\varepsilon$ with probability at least $1-δ$, where $\\text{er}_{\\mathcal D}(h)=\\mathbb P_{(x,y)\\sim\\mathcal D}[h(x)\\neq y]$. This establishes the optimal sample complexity, matching the lower bound of Alon et al. (FOCS 2021).","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27943v1","link":"http://arxiv.org/abs/2611.27943v1","title":"Freedom is all you need","date":"20.11.2026","isoDate":"2026-11-20","summary":"The functional calculus allows for the rigorous analysis of functions of matrices or even operators. The free functional calculus gives the natural class of functions over any category. We initiate the representation theory for taking a generic free functional calculus to the classical nc functional calculus going back to Taylor, Voiculescu and many others, with an eye towards learning of categories. The functional calculus on direct sum closed and locally similarity (i.e. change of coordinates) invariant domains inherits the niceties of complex analysis and large-scale parallel networks, such as automatic analyticity, free universal monodromy, which gives a hypothetical explanation for beneficial overfitting.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27939v1","link":"http://arxiv.org/abs/2611.27939v1","title":"What Must a Model Tell a Planner? Outcome Interfaces for Risk-Aware Planning After Robot Damage","date":"20.11.2026","isoDate":"2026-11-20","summary":"When a robot is damaged, it must decide which routes it can still afford, and the amount of risk it may accept can change from one mission to the next. We argue that whether a learned model helps such a robot depends on its decision interface, that is, on what the model hands to the planner. A decision policy tells the planner what to do, whereas an outcome model, a kind of world model, predicts the consequences of each route. We study simulated Unitree Go2 quadrupeds and H1 humanoids with weakened motors, added payloads, or reduced foot friction. We compare four interfaces. The first is a decision policy, and the second is the same policy trained with fixed penalties for infeasible routes. The third is an outcome model that predicts the feasibility and travel time of each route. The fourth, which we call a capability contract, is an outcome model that predicts the chance of success and the travel time of the robot on each terrain and composes them along a route. All share the same collected experience, matched tuning and risk calibration, and an uncertainty guard. Two comparatively low-risk probes let the capability contract rank hazardous terrains about as well as four new trials on every hazard. At a calibrated 5% limit on selecting empirically infeasible routes, outcome models cut declined missions from about 32% to 7-8% on Go2 and from 57% to 35-36% on H1 compared with the plain policy. Fixed penalties narrow this gap, but the best penalty changes with the risk target. Predicting outcomes lets the planner preserve missions by changing routes as risk requirements tighten.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27932v1","link":"http://arxiv.org/abs/2611.27932v1","title":"Interactive Semi-Parametric On-Track Learning for Vehicle Dynamics in Autonomous Racing","date":"20.11.2026","isoDate":"2026-11-20","summary":"Autonomous racing requires an accurate vehicle dynamics model near the limits of handling, yet a mismatch between the nominal and actual dynamics inevitably remains. To reduce this mismatch, existing methods learn from on-track data, i.e., data collected while the vehicle drives on the track under racing conditions, by adapting the physical parameters of the nominal model or by learning a residual that captures the remaining mismatch. However, these on-track learning methods typically handle either the physical parameters or the residual separately, which restricts their ability to resolve the mismatch. To address this limitation, we propose an interactive semi-parametric learning framework that learns both the physical parameters and the residual under a single shared prediction-error objective. Since updating one changes the learning target of the other, they are recursively updated in turn, each guided by the other's latest update. Each update is then accepted only if it does not increase the shared objective, so that the objective is guaranteed to be non-increasing and convergent over the recursion. Numerical simulations and hardware experiments show that the proposed framework outperforms the baselines. Compared with the nominal model, it reduces the one-step prediction errors of lateral velocity and yaw rate by 90.0% and 81.6% in simulation and by 54.0% and 59.4% on hardware.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27919v1","link":"http://arxiv.org/abs/2611.27919v1","title":"SUAF: Spectral Universal Advantage Features for Zero-Shot Policy Improvement","date":"20.11.2026","isoDate":"2026-11-20","summary":"Reward-independent representations enable reinforcement learning agents to reuse knowledge across tasks, but limited representation capacity raises three fundamental questions: what statistical dependence should these representations capture, which components of that dependence should be retained for policy improvement, and how does discarding the remaining components affect decision-making? We address these questions through canonical dependence analysis. For a reference policy, we construct an action-centered, positive-lag canonical dependence matrix (CDM) that isolates the additional predictive contribution of the current action beyond the current state. Its singular value decomposition yields Spectral Universal Advantage Features (SUAF), paired features that recover delayed advantage through linear reward projections. We show that the spectrum quantifies mutual information between current action and future state-action visitation conditioned on current state and determines reward specific approximation errors. Retaining the leading modes gives optimal rank-constrained approximations under both isotropic average-case and reward-uniform minimax criteria. Separating the immediate reward contrast also avoids the spectral floor arising from direct compression of the full advantage operator. To learn SUAF from reward-free data, we develop an action-centered Soft-HGR objective with bidirectional temporal-difference estimation. We further connect spectral approximation errors to sufficient conditions for policy improvement. Finite-state experiments validate the spectral predictions and feature-learning method, while zero-shot evaluations on discrete tasks and continuous-control benchmarks demonstrate the utility of the learned representations across rewards.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27918v1","link":"http://arxiv.org/abs/2611.27918v1","title":"The Benefit of Migration in Throughput Maximization on Unrelated Machines and under Restricted Assignment","date":"20.11.2026","isoDate":"2026-11-20","summary":"In preemptive throughput maximization on parallel machines, jobs have release dates, due dates and weights, and the goal is to maximize the total weight of the jobs completed by their due dates. We study the benefit of migration, i.e., by what factor the optimal weight can increase when a preempted job is allowed to resume on a different machine. By a classic result of Kalyanasundaram and Pruhs, on identical machines the migratory optimum is at most $O(1)$ times the nonmigratory optimum. We give, for the first time, bounds for unrelated machines and for restricted assignment. We show that on unrelated machines, when every eligible machine can complete a job by itself, the migratory optimum is at most $O(\\sqrt n)$ times the nonmigratory optimum, where $n$ is the number of jobs. Under restricted assignment it is at most $O(\\log n)$ times the nonmigratory optimum. We provide instances which show that both bounds are best possible up to constant factors, even when the jobs have unit weights. Since our proofs are constructive, we obtain the first nontrivial approximation algorithms for migratory throughput maximization on unrelated machines and under restricted assignment.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27915v1","link":"http://arxiv.org/abs/2611.27915v1","title":"StereoVLM: Binocular Vision-Language Models for Metric 3D Spatial Reasoning","date":"20.11.2026","isoDate":"2026-11-20","summary":"Vision-language models (VLMs) exhibit strong semantic understanding but remain limited in their ability to reason about metric 3D space in the physical world. Existing VLMs typically infer 3D scene structure from one or more images without known camera calibration or cross-view geometric constraints. This makes metric 3D inference inherently ambiguous and leaves it unclear whether their spatial predictions are grounded in visual evidence or driven primarily by semantic priors. In contrast, calibrated stereo provides explicit cross-view geometry that resolves this ambiguity and offers a more reliable foundation for metric 3D perception and geometric generalization. We investigate how VLMs can learn transferable 3D representations directly from calibrated binocular observations. To this end, we introduce StereoVLM, the first geometry-aware binocular VLM for metric 3D spatial reasoning. StereoVLM follows a hierarchical learning paradigm spanning from cross-view correspondence and disparity estimation to calibration-conditioned metric depth perception and semantic spatial reasoning. We further find that disparity supervision generalizes substantially better than direct binocular depth supervision on unseen environments. To evaluate these capabilities, we introduce Stereo3D-Bench, a comprehensive benchmark across three levels, from point-level geometry to object-level spatial reasoning. StereoVLM-8B achieves 95.17% depth accuracy ($δ_1$) and a 66.98 average object-level score on Stereo3D-Bench. Intervention results further indicate that the model's performance on Stereo3D-Bench benefits from valid cross-view geometry and cannot be explained solely by additional visual tokens or semantic priors. Hierarchical geometric supervision also yields average gains of 3.54 points across five spatial benchmarks and 4.3 percentage points in RoboCasa manipulation success.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27911v1","link":"http://arxiv.org/abs/2611.27911v1","title":"Functional Depth Is Learned: Isolating the Computation That Layers Produce Only Together","date":"20.11.2026","isoDate":"2026-11-20","summary":"Transformer performance scales with depth, but layer count merely counts the opportunities for sequential computation: layers could still behave as nearly independent refinements that barely depend on one another. We study how transformers develop functional depth during pretraining, introducing an exact inclusion-exclusion decomposition that isolates the connected component, i.e., the computation that appears only when a specified set of layers acts together under identity ablation. Tracking this quantity across public checkpoints of Pythia, OLMo, and Amber yields three findings. First, write-relative connected coordination strengthens from its initialization or earliest-checkpoint baseline as pretraining proceeds, across all measured interaction orders. Second, these connected components are behaviorally consequential under direct intervention: deleting them damages perplexity more than deleting a norm-matched random direction at the same site in all 35 measured model-order cells. Third, pairwise representation similarity is consistently negatively correlated with pairwise connected coordination across seven models, yet the two signals are not interchangeable: similarity- and coordination-based block-removal criteria often agree in Pythia but diverge on Amber. Together, these results suggest that architectural depth provides the opportunity for sequential computation, while pretraining progressively organizes cross-layer dependencies within that depth.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27900v1","link":"http://arxiv.org/abs/2611.27900v1","title":"Communication-Efficient Federated Learning of Latent Patient Representations from Multi-Institutional EHRs","date":"20.11.2026","isoDate":"2026-11-20","summary":"Electronic health records (EHRs) contain rich health information for uncovering latent patient representations and clinically meaningful subgroups. Learning from EHR data across institutions is valuable because representations learned at a single site may reflect local data patterns and lack generalizability, yet pooling patient-level records across institutions is often impractical because of privacy constraints and communication costs. We propose a communication-efficient, non-iterative federated spectral method for learning shared latent representation components from multi-institutional EHRs, in which each institution shares aggregate marginal frequencies and a low-rank spectral summary while keeping patient-level records local. A central server aggregates these summaries with the pooled marginal frequencies to recover both the shared low-rank structure and the canonical row-normalization direction required for interpretable representation recovery. We prove row-wise recovery guarantees and error bounds, with a leading federated variance term matching a corresponding lower bound under explicit regularity conditions. Simulations show that our method closely matches pooled analysis in estimating latent representation components, improves as more sites contribute summaries, and outperforms single-site and existing federated benchmarks across a range of data settings. Applied to real-world multi-facility EHR data for stroke patients, the method learns interpretable patient representations that highlight clinically distinct subgroups and could help inform subgroup-specific care.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27899v1","link":"http://arxiv.org/abs/2611.27899v1","title":"The Dual-Tier Sentiment Framework: Scalable Multimodal UX Attribution in Web Search","date":"20.11.2026","isoDate":"2026-11-20","summary":"Sustaining user experience (UX) quality in large-scale web search requires scalable evaluation. Traditional surveys are slow and bottleneck rapid A/B testing, while automated metrics often lack the granularity to diagnose visual-spatial UX anomalies. To address this, we introduce the Dual-Tier Sentiment Framework, a novel industrial architecture for automated UX attribution. Tier 1 (Macro System) acts as a scalable user sentiment regression detector, utilizing a fine-tuned encoder-decoder LLM (based on Gemini XS) on telemetry features. Through multi-task regularization and contextual feature engineering, this tier achieves a +9.8% PR-AUC gain on over 500,000 held-out records, matching baseline recall on all validated regressions with $\\sim$20% relative precision gain among the 12 held-out experiments. In production, it reduces measurement latency from weeks to hours and cuts survey overhead by over 40%. Tier 2 (Micro System) provides granular diagnostics by employing a Multimodal LLM (Gemini 3.0 Pro) to natively assess visual renderings and spatial layout of web result blocks, quantifying \"User Toil\" as the estimated effort required to reach a satisfactory result. Enhanced by RL-based automated prompt optimization and an AI judge for win/loss patterns, the MLLM yields a $>$6.5% F1 score improvement, offering deep insights into content quality and layout friction. Ultimately, this framework enables scalable, accurate, and diagnostic UX attribution, processing O(100k) live experiment queries daily.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27894v1","link":"http://arxiv.org/abs/2611.27894v1","title":"FairITR: Fairness-Aware Learning of Multicategory Individualized Treatment Rules","date":"20.11.2026","isoDate":"2026-11-20","summary":"Individualized treatment rules (ITRs) recommend treatment decisions based on individual characteristics and can improve treatment outcomes beyond traditional one-size-fits-all strategies. However, similar to other commonly used algorithmic decision-making methods, ITRs without considering model fairness may result in unfair decisions across groups defined by sensitive attributes, such as race or gender. Although extensive methods have been developed for ITR estimation, most focus solely on optimizing treatment outcomes, while research on fairness-aware ITRs remains limited. Moreover, the practical scenario of multicategory treatments is rarely considered in existing fair ITR studies. To address these gaps, we introduce a fairness notion for multicategory ITRs that requires treatment decisions to be independent of sensitive attributes, and then formulate the corresponding problem of estimating fair ITRs. To solve this problem, we further propose FairITR, a fairness-aware learning framework that jointly optimizes treatment outcomes and fairness. FairITR builds on angle-based classification for multicategory ITR learning and integrates adversarial learning with covariance-based regularization to mitigate unfairness in treatment decisions. A theoretical justification for the fairness properties induced by the adversarial debiasing mechanism is also provided. Extensive experiments on real-world datasets show that FairITR substantially reduces unfairness in ITRs while maintaining competitive treatment values relative to existing baselines.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27889v1","link":"http://arxiv.org/abs/2611.27889v1","title":"Renormalized Entropy from Symmetries: Simplicity Bias and Neural Heat Death","date":"20.11.2026","isoDate":"2026-11-20","summary":"Neural networks have parameter symmetries: parameter transformations that do not affect the represented function. How do these symmetries affect the functions that neural networks ultimately learn? We study the implicit bias arising from these symmetries by calculating the equilibrium distribution over represented functions under Langevin dynamics with Gaussian regularization. To isolate the effect of symmetries on this distribution, we study the limit in which the strength of the regularization is taken to zero. In certain cases, we show that the zero-regularization and infinite-time limits commute. In the low temperature limit, we recover known effective regularizations. At positive temperature, a renormalization procedure allows us to derive a novel entropy which predicts symmetry-induced preference for certain functions. For linear networks, we obtain explicit entropy terms that favor singular and low-rank functions. For networks with homogeneous activations, we find entropy terms that favor inactive neurons, which can lead to neural \"heat death\" in which equilibrium mass concentrates on networks with vanishing output. We interpret these results through the neural tangent kernel, as a simplicity bias selecting for functions that vary slowly under variations in the parameters.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27881v1","link":"http://arxiv.org/abs/2611.27881v1","title":"Interpretable Tissue Architecture Complements Pathology Foundation Models","date":"20.11.2026","isoDate":"2026-11-20","summary":"Tissue architecture provides important information for histopathological assessment, yet its complementary predictive value alongside pathology foundation-model representations remains insufficiently understood. This study investigates whether interpretable measurements of cellular and multicellular tissue organization provide additional predictive information beyond learned representations. We introduce a 139-dimensional cellular-to-community representation comprising nine feature groups characterizing nuclear morphology, cellular composition, spatial connectivity, community organization, and cell-cell interactions. Their predictive contributions are systematically evaluated independently and through feature-level fusion with CTransPath and PLIP embeddings using multiple-instance learning (MIL). On the BCNB dataset, estrogen receptor (ER) and progesterone receptor (PR) classification is evaluated across four MIL architectures using five-fold patient-disjoint cross-validation. Selected CTransPath fusion configurations achieved mean ROC-AUC values of 0.9144 (ER) and 0.8360 (PR), while PLIP fusion achieved 0.8791 and 0.8015, respectively. Patient-level analyses identified ER-associated differences in nuclear morphology, graph connectivity, cellular communities, and cell-cell interactions. On LungHist700, selected fusion configurations achieved higher mean ROC-AUC across four classification tasks, including adenocarcinoma versus squamous cell carcinoma (0.7967 versus 0.7137 for CTransPath alone). Overall, these findings suggest that interpretable tissue-architecture descriptors can complement foundation-model representations while providing measurable insights into histopathological organization.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27875v1","link":"http://arxiv.org/abs/2611.27875v1","title":"From Gist to Verbatim: The Controllable Path of One Image Through a Diffusion Prior","date":"20.11.2026","isoDate":"2026-11-20","summary":"Modern generative models are typically studied for their ability to generalize, while memorization is treated as a failure mode. We invert this perspective and ask how a generative model can recall a single datum. We frame memorization as a control problem: a learned conditioning signal steers a frozen diffusion model toward a target image, and we follow the formation of this memory throughout training. Before converging to exact reproduction (verbatim), memory passes through a regime of abstraction: samples preserve the target's semantic content (gist) while remaining diverse in appearance, leaving predictable detail to the generative prior. This semantic organization emerges despite the absence of labels, captions, or any explicit semantic objective. In the abstraction regime, the learned memory approaches ordinary text conditioning and supports editing, one-shot recognition, and retrieval more effectively than in the near-perfect reconstruction regime. These results suggest that memorization can serve as a probe of the relevance structure encoded by a generative model: what must be stored about a datum, what can be reconstructed from prior knowledge, and how learned memories interpolate between reconstructive recall and literal data storage.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27871v1","link":"http://arxiv.org/abs/2611.27871v1","title":"World Models for Learning Quantum Many-Body Dynamics","date":"20.11.2026","isoDate":"2026-11-20","summary":"We propose using world models for learning Hamiltonians from measured dynamics of a quantum computer or simulator. Implicitly, the parameters of a Hamiltonian are encoded in how the measured few-body observables evolve. By using a joint-embedding predictive architecture (JEPA) to perform prediction in latent space, we show that the device Hamiltonian can be efficiently inferred from noisy measurements. We train a spatiotemporal encoder and predictor with approximately $2.7$ million trainable weights using a single objective, to predict the representation of the next window of measurements from the previous one. The network is thereby driven to retain the reproducible dynamics and discard shot noise. We recover the field and coupling maps of a two-dimensional Ising lattice in real and imaginary time, and the disorder map of a one-dimensional Heisenberg chain of $100$ sites. In every settings the encoder achieves lower error than a masked autoencoder and than the same encoder left untrained. It also outperforms the same regression head applied directly to time-averaged observables, by factors of $4.4$ to $30$. We establish latent prediction as a practical self-supervised objective for learning from measurements of quantum dynamics.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27870v1","link":"http://arxiv.org/abs/2611.27870v1","title":"Beyond Visual Fidelity: Comparing Categorical and Continuous World Models","date":"20.11.2026","isoDate":"2026-11-20","summary":"Visual world models can now generate compelling interactive worlds, but visual realism does not guarantee faithful dynamics. We systematically compare how categorical and continuous prediction shape learned dynamics under both next-token and iterative whole-frame generation. These choices are often bundled in approaches such as autoregressive token models and whole-frame flow matching. We design controlled 2D and 3D environments and evaluate dynamics validity, calibration, and visual quality. In 2D with lossless visual encoding, categorical models achieve higher rollout validity with less training compute, particularly for stochastic entities. Among categorical models, greedy decoding produces the highest rollout validity, while sampling from a next-token model yields the best-calibrated stochastic predictions. Failures in continuous models, such as disappearing game characters, echo those seen in more complex environments. Here, known dynamics let us measure their impact. In 3D, categorical models also achieve stronger long-horizon performance with less training compute. Even models with lossy tokenization remain competitive on semantic accuracy and FVD, despite lower next-frame RGB accuracy. Together, these findings make a strong case for categorical prediction as a compute-efficient route to learning world dynamics.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27868v1","link":"http://arxiv.org/abs/2611.27868v1","title":"Integrating Generative Artificial Intelligence with Learning Style Models: Opportunities, Challenges, and Future Directions","date":"20.11.2026","isoDate":"2026-11-20","summary":"Generative Artificial Intelligence (Generative AI) has emerged as a powerful tool for transforming learning. This review examines how Generative AI can be integrated with established learning style models (VARK, Kolb, Felder-Silverman, and Honey & Mumford) to support student engagement in large online classes. Following PRISMA 2020 guidelines, we searched Scopus, IEEE Xplore, and Google Scholar (2015 to 2026) and included 41 studies that met the eligibility criteria. The review maps Generative AI capabilities to learning style preferences, synthesizes existing implementations, highlights benefits and challenges, and proposes pathways for future research and practice. Despite ongoing debates regarding the empirical validity of learning styles, Generative AI enables flexible, multimodal, and real-time adaptation. This study offers practical insights for educators and developers seeking to build more effective, learner centered learning systems","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27866v1","link":"http://arxiv.org/abs/2611.27866v1","title":"Bayesian Bias Learning-Enabled Probabilistic Voltage Estimation with Unknown Uncertainty Modeling of DERs in Distribution Grids","date":"20.11.2026","isoDate":"2026-11-20","summary":"One key challenge in distribution system state es- timation is unknown input statistics from the growing inte- gration of distributed energy resources (DERs), which may largely deviate from Gaussian uncertainty. Existing model-based estimators often rely on the assumption that all inputs follow known Gaussian distributions, while data-driven methods suffer from overfitting and failure in out-of-distribution scenarios. This paper proposes a Bayesian bias learning (BBL)-enabled probabilistic voltage estimation method in distribution systems with unknown DER generation statistics. The proposed learning- enabled method consists of two stages: probabilistic uncertainty inference and computationally efficient voltage estimation. First, a physics-constrained probabilistic density inference network is developed to learn Gaussian mixture representations of DER generation from historical data. Then, the resulting probabilistic representations, treated as pseudo-measurements, are integrated into a BBL-enabled voltage estimator via a decomposition- and-parallelization mechanism. Furthermore, utilizing a linear analytical solution, the proposed BBL-enabled voltage estimator efficiently captures linearization-induced biases and attains ac- curate probabilistic estimation. By integrating learning-enabled probabilistic uncertainty modeling into the parallel estimation structure, the proposed method achieves uncertainty-aware scal- able voltage estimation. Case studies on two unbalanced IEEE distribution networks show that the proposed estimator achieves significantly higher accuracy and computational efficiency under unknown uncertainty, outperforming recent data-driven and model-based methods.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27865v1","link":"http://arxiv.org/abs/2611.27865v1","title":"SLICR: Strategy Logic-Guided Multi-Agent Reinforcement Learning","date":"20.11.2026","isoDate":"2026-11-20","summary":"Specification-guided reinforcement learning (RL) translates formal specifications of desired behavior of agents into shaped rewards. This paper introduces SLICR, a significant paradigm shift that advances the state of the art to specification-guided RL in adversarial settings under partial observability. We employ Strategy Logic (SL), which allows explicit quantification over agents' strategies and uses the linear temporal logic (LTL) to specify the agents' objectives and constraints. This enables reasoning not only about how agents should act to satisfy a specification, but also about how they should respond to the strategies and behaviors of other agents. We evaluate SLICR on three popular benchmarks: Predator-Prey, Google Research Football, and our home-grown extension of SMAC-HARD, demonstrating its effectiveness, scalability, and ability to adapt to diverse adversarial strategies.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27862v1","link":"http://arxiv.org/abs/2611.27862v1","title":"OpenAHBU: Open-sourced Automatic Human Behaviour Understanding Toolkit Through Facial Behaviour Analysis","date":"20.11.2026","isoDate":"2026-11-20","summary":"Automatic facial behaviour understanding (AFBU) is fundamental to various human-centred applications, yet existing academically available toolkits offer limited functionality, closed training pipelines, and weak generalisation. This paper presents OpenAHBU, a fully open-sourced, generalisable toolkit integrating 11 AFBU functions across three semantic levels: (i) short-term external facial attributes, including landmarks, blendshapes, Action Units, and expressions; (ii) short-term facial behaviour-related human psychological states, including valence/arousal and pain; and (iii) long-term facial behaviour-related psychological traits, including depression and personality. Particularly, we re-developed eight functions, where at least four deep learning models covering different computational complexities are developed for each function, providing flexible deployment on resource-constrained and high-throughput computing scenarios. More importantly, models of most functions are trained on a comprehensive corpus aggregating multiple academically available datasets, ensuring robust cross-dataset generalisability.In addition, we include a Synergistic Multi-task Enhancement (SMTE) module to efficiently and adaptively enhance each OpenAHBU function by leveraging the complementary cues contained in its most-related support function's predictions.Extensive evaluations demonstrate that our OpenAHBU outperformed existing open-source toolkits not only in functional coverage but also the predictive performances, while providing superior deployment flexibility across diverse computational scenarios.With fully publicly available training and inference scripts, pre-trained weights, user-friendly GUI, Python library, and cross-platform compatibility, our OpenAHBU provides a reproducible, scalable and extensible toolkit at https://github.com/OpenAHBU/OpenAHBU.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27855v1","link":"http://arxiv.org/abs/2611.27855v1","title":"Anchors That Move Without Collapsing: Exclusive-Region Anchor Routing for Vision Transformers","date":"20.11.2026","isoDate":"2026-11-20","summary":"Anchor tokens let a vision transformer exchange global information through a few summaries, but nothing forces different anchors to summarise different things. On one shared backbone we show that a Perceiver-style pathway and an AnchorFormer pathway collapse to a single summary, the latter despite its mass normalisation (pooling-map similarity 0.99), while other soft pathways, including Representative Attention, stay partly redundant (0.59-0.79). These results concern the routing modules inside our block, not the full published models. An exclusive partition of the patch grid cannot collapse by construction, and matched component by component it is 2.4-3.6 points more accurate than Representative Attention on CIFAR-100. We then propose focus anchors, which place most anchors at the peaks of a learned importance map while all anchors keep one exclusive Voronoi partition. Focus anchors beat a fixed partition on a cluttered canvas (+1.5 points, 95% CI [0.5, 2.6]) but not on full-HD traffic-sign recognition. There, both variants match dense attention with local windows at about a fifth of its FLOPs, and the fixed partition also trains 1.5x faster per step than dense attention with FlashAttention, though both use more memory; a ViT on a downsampled input loses half its mean average precision. Hard exclusive assignment is the only region assignment we tested that is both stable and most accurate: softmax and Sinkhorn relaxations diverge, and Gumbel-softmax trains but is less accurate. We also report the limits: a ResNet-18 is more accurate on every task we trained it on in this from-scratch regime, and anchors train faster than FlashAttention only from about 1536x1536 pixels and never use less memory.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27852v1","link":"http://arxiv.org/abs/2611.27852v1","title":"Geometrically Constrained Learning I: Agnostically Learning Adversarially Robust Classifiers","date":"20.11.2026","isoDate":"2026-11-20","summary":"We study agnostic learning under the Gaussian distribution with guarantees on both classification error and robustness to adversarial perturbations. We say that a function has boundary profile $K \\ge 1$ if, for all $r > 0$, the probability that a point lies within Euclidean distance $r$ of the classification boundary is at most $Kr$. We give an algorithm that takes a robustness radius parameter $r$ and learns a hypothesis with boundary volume $O(Kr)$ and classification error $\\mathsf{opt}_K + \\varepsilon$, where $\\mathsf{opt}_K$ is the minimum classification error among functions with boundary profile at most $K$. For general $r$, $K$, and $\\varepsilon$, the algorithm runs in time $d^{\\widetilde{O}(K^2/\\varepsilon^2 + K^4r^2/\\varepsilon^4)}$. In particular, in the $Kr = O(\\varepsilon)$ regime, the algorithm runs in time $d^{\\widetilde{O}(K^2/\\varepsilon^2)}$. Up to logarithmic factors in the exponent, this matches the statistical query lower bound for agnostically learning the $K$-profile class without recovering robustness. For natural geometric classes, including convex sets and Boolean combinations of halfspaces, this matches the corresponding surface-area-based running-time bound for non-robust agnostic learning via $L_1$ polynomial regression, up to logarithmic factors in the exponent. Our algorithm performs $L_1$ error minimization over polynomials, with an auxiliary coordinate roughly standing in for distance to the boundary. A convex constraint on the gradient of the polynomial, in this $(d+1)$-dimensional space, produces local certificates of the range of the polynomial on balls of radius $r$. Our algorithm finds a polynomial such that these certified ranges are small, then obtains a robust classifier via randomized rounding and partitioning of the domain.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27842v1","link":"http://arxiv.org/abs/2611.27842v1","title":"Prediction and characterisation of cation topology of pentanary high-entropy alloy (MoWNbTaV)S$_2$","date":"20.11.2026","isoDate":"2026-11-20","summary":"High-entropy transition-metal dichalcogenides offer properties tuned by composition, yet two basic questions remain open: which arrangement of the metals forms under synthesis conditions, and how it can be recognised in experiment. Density functional theory (DFT) cannot sample the vast space of possible arrangements, and the ground-state energies usually employed to screen them do not take into account the temperatures at which these materials are made. This work solves both issues for the pentanary (MoWNbTaV)S\\textsubscript{2} monolayer with a Gaussian approximation potential trained on DFT data by iterative learning. Gibbs free energy calculations reveal that vibrational entropy reshapes the stability ranking, while five selected configurations retain their trigonal-prismatic framework during nanosecond molecular dynamics up to \\qty{1300}{\\kelvin}. Raman and infrared spectra combine parent-monolayer signatures with disorder-activated modes, providing fingerprints for experimental identification. % The predicted lattice parameter follows Vegard's law and agrees within \\qty{0.8}{\\percent} with X{-}ray diffraction on a sputtered alloy film, which identifies the solid solution but not the arrangement of its metals: distinguishing between arrangements requires the vibrational fingerprints. The potential and its development workflow enable further atomistic simulations and offer a transferable approach to screening related two-dimensional high-entropy materials.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27831v1","link":"http://arxiv.org/abs/2611.27831v1","title":"DistDNA: Language Model Fingerprinting under Stochastic Decoding","date":"20.11.2026","isoDate":"2026-11-20","summary":"Behavioral fingerprints identify a large language model (LLM) from its responses to a shared set of prompts, enabling applications such as verifying whether a deployed model corresponds to the checkpoint it claims to be. Deployed models, however, are commonly served with stochastic decoding, under which the same model may produce different responses to an identical prompt, depending on an unknown temperature and top-$p$ setting. Existing representations such as LLM DNA provide limited treatment of this variation. A natural remedy is to characterize models by their response distributions, which, however, raises two challenges. First, each distribution must be estimated from only a small number of sampled responses. Second, a change in decoding setting can alter responses to the same extent as a change of checkpoint. Consequently, fingerprint distances alone provide an incomplete basis for model identity, and identification typically relies on a classifier trained jointly on fingerprints from many checkpoints. We propose DistDNA, which represents a model by its prompt-conditional response distributions and compares models by promptwise maximum mean discrepancy (MMD). The model under examination is assigned to the known checkpoint whose reference fingerprints, collected at several decoding settings, lie nearest to its own, without training a classifier. We show that finite sampling adds variance-dependent terms to the expected squared fingerprint distance, with these terms decreasing as $O(1/R)$ for equal response counts, where $R$ is the number of responses per prompt. Experiments across 115 model checkpoint entries demonstrate that DistDNA improves identification accuracy over the strongest baseline, LLM DNA, by 10.36%.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27826v1","link":"http://arxiv.org/abs/2611.27826v1","title":"Graph Signal Generation via Graph-Aware Diffusion Models","date":"20.11.2026","isoDate":"2026-11-20","summary":"Many signals are defined on the nodes of a graph, such as traffic flow at road sensors or user purchases of related products. They are often partly observed, and learning their distribution enables imputing missing values and forecasting future ones. Diffusion models learn such distributions, but their forward noise is independent across nodes and does not depend on the graph. We introduce graph-aware diffusion (GAD), whose forward process is a heat diffusion on the graph driven by Gaussian noise. In the graph Fourier basis, the forward transition is a scalar Gaussian channel at each frequency. With a shared diffusion rate, high graph frequencies are attenuated faster than low ones. We propose Mode-Adaptive SNR Scheduling (MASS), which assigns each graph frequency its own diffusion rate and keeps all of them at the same SNR. For graph-stationary signals, MASS equalizes the normalized error of the optimal linear denoiser across frequencies. We bound reverse-SDE stiffness as a function of the (shifted) Laplacian's condition number, with a logarithmic upper bound for MASS and a linear lower bound for shared rates. GAD with MASS improves recommendation accuracy by 5-19%, reduces traffic-imputation RMSE by up to 7.8% with half as many reverse steps, and improves forecasting MAE and RMSE using only 3 reverse steps.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27823v1","link":"http://arxiv.org/abs/2611.27823v1","title":"Mixture of Latent Recursions for Low-Rank Adaptation","date":"20.11.2026","isoDate":"2026-11-20","summary":"Low-Rank Adaptation (LoRA) performs task-specific adaptation using a fixed low-rank architecture, whose expressiveness is typically increased by enlarging or adding learnable modules with a proportional parameter overhead. We introduce Mixture of Latent Recursions (MoLR), an adaptive recursion framework that enhances adaptation expressiveness while preserving parameter efficiency. MoLR recursively refines the down-projected latent representation of each input using a shared transformation. A lightweight threshold-based router independently determines whether each token should undergo further refinement, while dynamically adjusted thresholds encourage balanced utilization across recursion depths. Extensive experiments across diverse language and vision tasks demonstrate that MoLR consistently outperforms representative LoRA variants with negligible parameter overhead over LoRA. Further analyses show that MoLR learns input-dependent recursion-depth allocation and enables a controllable inference-time compute-performance trade-off without requiring retraining. Code will be publicly available.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27821v1","link":"http://arxiv.org/abs/2611.27821v1","title":"Sampling non-abelian lattice gauge theories with diffusion models","date":"20.11.2026","isoDate":"2026-11-20","summary":"We present gauge-equivariant diffusion models as samplers for lattice gauge theories (LGTs). Using lattice gauge-equivariant convolutional neural networks (L-CNNs) and the Metropolis-adjusted annealed Langevin algorithm (MAALA), we are able to accurately sample two-dimensional U(2) field configurations and show first promising results for four-dimensional SU(3). Our two-dimensional models extrapolate remarkably well to larger inverse couplings than originally trained on. We confirm this by comparing observables to analytically known values and to hybrid Monte Carlo results.","topic":"Machine Learning"},{"id":"http://arxiv.org/abs/2611.27815v1","link":"http://arxiv.org/abs/2611.27815v1","title":"Autonomous quantum machine learning via Riemannian gradient-based optimization","date":"20.11.2026","isoDate":"2026-11-20","summary":"Quantum machine learning models typically rely on repeated quantum measurements and classical optimization during training, making the quantum-to-classical information-extraction process a fundamental bottleneck for scalability. We propose a framework for autonomous self-training quantum machine learning, based on Riemannian gradient optimization, in which the optimization proceeds entirely within the quantum domain without requiring quantum measurements or classical feedback. We derive the Riemannian gradient update rules for a broad class of learning tasks and identify sufficient conditions under which the resulting training dynamics can be realized fully autonomously. Within this regime, we establish an exponential convergence guarantee, in the training iterations, for sufficiently small step sizes, and further analyze the training cost in terms of the growth of the circuit depth. Importantly, we further show that the trained model can automatically discover symmetries hidden in the training data without $\\textit{a priori}$ specification. For the canonical examples of quantum phase classification and unitary learning with a hidden symmetry, our numerical study indicates that learning can be achieved at low circuit depths with only a few distinct training examples. Our results thus establish autonomous quantum machine learning as a promising paradigm that removes the classical optimization loop while retaining strong theoretical guarantees and practical performances.","topic":"Machine Learning"}];
+        const STORAGE_ARCHIVE_KEY = 'crt_arxiv_archive_v2';
+
+        let currentArticleIndex = 0;
+        let dialAngle1 = 0;
+        let dialAngle2 = 0;
+        let scanMode = 0;
+        let activeDataset = [];
+        let visibleArticles = [];
+        let activeTopicLabel = 'MACHINE LEARNING';
+
+        const channelDial = document.getElementById('channelDial');
+        const scanDial = document.getElementById('scanDial');
+        const powerBtn = document.getElementById('powerBtn');
+        const powerLed = document.getElementById('powerLed');
+        const crtScreen = document.getElementById('crtScreen');
+        const scanlines = document.getElementById('scanlines');
+        const chIndicator = document.getElementById('chIndicator');
+        const articlesFeed = document.getElementById('articlesFeed');
+        const dateFilter = document.getElementById('dateFilter');
+        const downloadBackupBtn = document.getElementById('downloadBackupBtn');
+        const articleCountBadge = document.getElementById('articleCountBadge');
+
+        const chatHistory = document.getElementById('chatHistory');
+        const keywordInput = document.getElementById('keywordInput');
+        const runQueryBtn = document.getElementById('runQueryBtn');
+        const resetArchiveBtn = document.getElementById('resetArchiveBtn');
+
+        function loadArchiveFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_ARCHIVE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveArchiveToStorage(list) {
+            try {
+                const trimmed = list.slice(0, 250);
+                localStorage.setItem(STORAGE_ARCHIVE_KEY, JSON.stringify(trimmed));
+            } catch (e) {}
+        }
+
+        function mergeIntoArchive(newItems) {
+            const existing = loadArchiveFromStorage();
+            const map = new Map();
+            newItems.forEach(item => {
+                if (item && item.link) map.set(item.link, item);
+            });
+            existing.forEach(item => {
+                if (item && item.link && !map.has(item.link)) map.set(item.link, item);
+            });
+            const merged = Array.from(map.values());
+            saveArchiveToStorage(merged);
+            return merged;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function populateDateFilter(list) {
+            const currentSelection = dateFilter.value;
+            const dateMap = new Map();
+            list.forEach(item => {
+                if (item.date && item.date !== 'Güncel') {
+                    dateMap.set(item.date, item.isoDate || '');
+                }
+            });
+
+            const sortedDates = Array.from(dateMap.entries()).sort((a, b) => {
+                return b[1].localeCompare(a[1]);
+            });
+
+            dateFilter.innerHTML = '<option value="ALL">Tüm Tarihler (' + list.length + ')</option>';
+            sortedDates.forEach(([dateLabel]) => {
+                const count = list.filter(x => x.date === dateLabel).length;
+                const opt = document.createElement('option');
+                opt.value = dateLabel;
+                opt.textContent = dateLabel + ' (' + count + ')';
+                dateFilter.appendChild(opt);
+            });
+
+            if (Array.from(dateFilter.options).some(o => o.value === currentSelection)) {
+                dateFilter.value = currentSelection;
+            }
+        }
+
+        function renderArticles(list) {
+            visibleArticles = list;
+            currentArticleIndex = 0;
+            articleCountBadge.textContent = list.length + ' KAYIT';
+
+            if (!list || list.length === 0) {
+                articlesFeed.innerHTML = '<div class="article-item"><h2 class="article-title">Bu filtreye uygun yayın bulunamadı.</h2><p class="article-summary">Farklı bir tarih seçebilir veya sağ panelden yeni bir anahtar kelime sorgusu çalıştırabilirsiniz.</p></div>';
+                chIndicator.textContent = 'CH-00 // YAYIN YOK';
+                return;
+            }
+
+            let html = '';
+            list.forEach((item, index) => {
+                const chNum = String(index + 1).padStart(2, '0');
+                html += '<article class="article-item" id="article-' + index + '">' +
+                    '<div class="article-top">' +
+                        '<span class="article-ch">FREKANS #' + chNum + '</span>' +
+                        '<span class="article-topic-pill">' + escapeHtml(item.topic || activeTopicLabel) + '</span>' +
+                        '<span><i class="fa-regular fa-calendar"></i> ' + escapeHtml(item.date) + '</span>' +
+                    '</div>' +
+                    '<h2 class="article-title">' + escapeHtml(item.title) + '</h2>' +
+                    '<p class="article-summary">' + escapeHtml(item.summary) + '</p>' +
+                    '<a href="' + escapeHtml(item.link) + '" target="_blank" class="article-link">' +
+                        'YAYINA GİT <i class="fa-solid fa-arrow-up-right-from-square"></i>' +
+                    '</a>' +
+                '</article>';
+            });
+
+            articlesFeed.innerHTML = html;
+            chIndicator.textContent = 'CH-01 // ' + activeTopicLabel.toUpperCase();
+        }
+
+        function applyDateFilter() {
+            const selectedDate = dateFilter.value;
+            if (selectedDate === 'ALL') {
+                renderArticles(activeDataset);
+            } else {
+                const filtered = activeDataset.filter(item => item.date === selectedDate);
+                renderArticles(filtered);
+            }
+        }
+
+        dateFilter.addEventListener('change', applyDateFilter);
+
+        // İlk açılışta gelen verileri arşivle birleştir ve ekrana bas
+        const fullArchive = mergeIntoArchive(initialArticles);
+        activeDataset = fullArchive.length > 0 ? fullArchive : initialArticles;
+        populateDateFilter(activeDataset);
+        renderArticles(activeDataset);
+
+        // Mevcut görünümü tarihli HTML yedek dosyası olarak indir
+        downloadBackupBtn.addEventListener('click', () => {
+            const dateTag = dateFilter.value === 'ALL' ? new Date().toLocaleDateString('tr-TR') : dateFilter.value;
+            const safeFileDate = dateTag.replace(/./g, '-');
+            let rowsHtml = '';
+            visibleArticles.forEach((a, i) => {
+                rowsHtml += '<div style="background:#131c29;border-left:4px solid #38bdf8;padding:16px;margin-bottom:12px;border-radius:8px;">' +
+                    '<div style="color:#94a3b8;font-size:12px;margin-bottom:6px;">#' + (i + 1) + ' | ' + escapeHtml(a.topic || '') + ' | ' + escapeHtml(a.date) + '</div>' +
+                    '<h3 style="color:#fff;margin:0 0 8px 0;">' + escapeHtml(a.title) + '</h3>' +
+                    '<p style="color:#cbd5e1;font-size:14px;line-height:1.5;margin:0 0 10px 0;">' + escapeHtml(a.summary) + '</p>' +
+                    '<a href="' + escapeHtml(a.link) + '" target="_blank" style="color:#38bdf8;font-weight:bold;">Makaleye Git</a>' +
+                '</div>';
+            });
+
+            const backupDoc = '<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Akademik Yedek - ' + escapeHtml(dateTag) + '</title></head>' +
+                '<body style="background:#0b0f17;color:#e2e8f0;font-family:sans-serif;max-width:900px;margin:30px auto;padding:0 16px;">' +
+                '<h2 style="color:#38bdf8;">Akademik Literatür Arşiv Yedeği (' + escapeHtml(dateTag) + ')</h2>' +
+                '<p style="color:#94a3b8;">Oluşturulma: ' + new Date().toLocaleString('tr-TR') + ' | Toplam Kayıt: ' + visibleArticles.length + '</p><hr style="border-color:#1e293b;margin:16px 0;">' +
+                rowsHtml + '</body></html>';
+
+            const blob = new Blob([backupDoc], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Yedek_Bulten_' + safeFileDate + '.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            appendChatMsg('Yedek indirildi: Yedek_Bulten_' + safeFileDate + '.html', 'bot');
+        });
+
+        /* SAĞ PANEL CHAT & CANLI ARXIV KEYWORD SORGUSU */
+        function appendChatMsg(text, type) {
+            const div = document.createElement('div');
+            div.className = 'chat-msg ' + type;
+            div.textContent = text;
+            chatHistory.appendChild(div);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function parseArxivXml(xmlString, topicName) {
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(xmlString, 'text/xml');
+            const entries = Array.from(xmlDoc.getElementsByTagName('entry'));
+            return entries.map(entry => {
+                const idEl = entry.getElementsByTagName('id')[0];
+                const titleEl = entry.getElementsByTagName('title')[0];
+                const summaryEl = entry.getElementsByTagName('summary')[0];
+                const publishedEl = entry.getElementsByTagName('published')[0];
+
+                const link = idEl ? idEl.textContent.trim() : '#';
+                const title = titleEl ? titleEl.textContent.replace(/s+/g, ' ').trim() : 'Başlıksız Yayın';
+                const summary = summaryEl ? summaryEl.textContent.replace(/s+/g, ' ').trim() : 'Özet yok.';
+                const rawDate = publishedEl ? publishedEl.textContent.trim() : '';
+                const d = rawDate ? new Date(rawDate) : null;
+                const dateStr = (d && !isNaN(d)) ? d.toLocaleDateString('tr-TR') : 'Güncel';
+                const isoDate = (d && !isNaN(d)) ? d.toISOString().slice(0, 10) : '';
+
+                return {
+                    id: link,
+                    link: link,
+                    title: title,
+                    date: dateStr,
+                    isoDate: isoDate,
+                    summary: summary,
+                    topic: topicName
+                };
+            });
+        }
+
+        async function fetchArxivByKeyword(keyword) {
+            const cleanWords = keyword.trim().split(/s+/).map(w => 'all:' + encodeURIComponent(w)).join('+AND+');
+            const arxivUrl = 'https://export.arxiv.org/api/query?search_query=' + cleanWords + '&sortBy=submittedDate&sortOrder=descending&max_results=25';
+
+            // 1. Doğrudan arXiv API denemesi
+            try {
+                const directRes = await fetch(arxivUrl);
+                if (directRes.ok) {
+                    const txt = await directRes.text();
+                    if (txt.includes('<entry>')) return txt;
+                }
+            } catch (e) {}
+
+            // 2. CORS köprüsü üzerinden canlı arXiv API çekimi
+            const proxyUrl1 = 'https://api.allorigins.win/get?url=' + encodeURIComponent(arxivUrl);
+            const res1 = await fetch(proxyUrl1);
+            if (res1.ok) {
+                const data = await res1.json();
+                if (data && data.contents) return data.contents;
+            }
+
+            throw new Error('API bağlantısı kurulamadı');
+        }
+
+        async function handleKeywordRun() {
+            const query = keywordInput.value.trim();
+            if (!query) {
+                appendChatMsg('Lütfen aramak istediğiniz kelimeyi yazın.', 'error');
+                return;
+            }
+
+            appendChatMsg(query, 'user');
+            keywordInput.value = '';
+            runQueryBtn.disabled = true;
+            appendChatMsg('arXiv taranıyor...', 'bot');
+
+            try {
+                const xmlText = await fetchArxivByKeyword(query);
+                const fetchedList = parseArxivXml(xmlText, query);
+
+                if (fetchedList.length === 0) {
+                    appendChatMsg('"' + query + '" için makale bulunamadı.', 'error');
+                } else {
+                    mergeIntoArchive(fetchedList);
+                    activeDataset = fetchedList;
+                    activeTopicLabel = query.toUpperCase();
+                    dateFilter.value = 'ALL';
+                    populateDateFilter(activeDataset);
+                    renderArticles(activeDataset);
+                    appendChatMsg('✓ ' + fetchedList.length + ' makale çekildi ve ekrana aktarıldı.', 'bot');
+                }
+            } catch (err) {
+                // İnternet/CORS engeli olursa yerel arşiv içinde anahtar kelime araması yap
+                const localPool = loadArchiveFromStorage();
+                const qLower = query.toLowerCase();
+                const localMatches = localPool.filter(item =>
+                    (item.title && item.title.toLowerCase().includes(qLower)) ||
+                    (item.summary && item.summary.toLowerCase().includes(qLower))
+                );
+                if (localMatches.length > 0) {
+                    activeDataset = localMatches;
+                    activeTopicLabel = 'ARŞİV: ' + query.toUpperCase();
+                    dateFilter.value = 'ALL';
+                    populateDateFilter(activeDataset);
+                    renderArticles(activeDataset);
+                    appendChatMsg('Yerel arşivden ' + localMatches.length + ' eşleşme bulundu.', 'bot');
+                } else {
+                    appendChatMsg('Bağlantı hatası. İnternet erişimini kontrol edin.', 'error');
+                }
+            } finally {
+                runQueryBtn.disabled = false;
+            }
+        }
+
+        runQueryBtn.addEventListener('click', handleKeywordRun);
+        keywordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') handleKeywordRun();
+        });
+
+        resetArchiveBtn.addEventListener('click', () => {
+            const allSaved = loadArchiveFromStorage();
+            activeDataset = allSaved.length > 0 ? allSaved : initialArticles;
+            activeTopicLabel = 'TÜM ARŞİV KAYITLARI';
+            dateFilter.value = 'ALL';
+            populateDateFilter(activeDataset);
+            renderArticles(activeDataset);
+            appendChatMsg('Kayıtlı tüm arşiv (' + activeDataset.length + ' makale) yüklendi.', 'bot');
+        });
+
+        /* TELEVİZYON DÜĞME KONTROLLERİ */
+        channelDial.addEventListener('click', () => {
+            if (visibleArticles.length === 0) return;
+            dialAngle1 += 45;
+            channelDial.style.transform = 'rotate(' + dialAngle1 + 'deg)';
+            
+            document.querySelectorAll('.article-item').forEach(el => el.classList.remove('active-channel'));
+            currentArticleIndex = (currentArticleIndex + 1) % visibleArticles.length;
+            
+            const target = document.getElementById('article-' + currentArticleIndex);
+            if (target) {
+                target.classList.add('active-channel');
+                target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                const chText = String(currentArticleIndex + 1).padStart(2, '0');
+                chIndicator.textContent = 'CH-' + chText + ' // ' + activeTopicLabel;
+            }
+        });
+
+        scanDial.addEventListener('click', () => {
+            dialAngle2 += 60;
+            scanDial.style.transform = 'rotate(' + dialAngle2 + 'deg)';
+            scanMode = (scanMode + 1) % 3;
+            if (scanMode === 0) scanlines.style.opacity = '0.32';
+            if (scanMode === 1) scanlines.style.opacity = '0.12';
+            if (scanMode === 2) scanlines.style.opacity = '0';
+        });
+
+        powerBtn.addEventListener('click', () => {
+            crtScreen.classList.toggle('tv-off');
+            powerLed.classList.toggle('off');
+        });
+
+        /* SERBEST AEROSOL SPREY BOYA MOTORU */
+        const canvas = document.getElementById('sprayCanvas');
+        const ctx = canvas.getContext('2d');
+        const sprayCanBtn = document.getElementById('sprayCanBtn');
+        const sprayPaletteBar = document.getElementById('sprayPaletteBar');
+        const canColorBand = document.getElementById('canColorBand');
+        const swatches = document.querySelectorAll('.color-swatch');
+        const nozzleSizeBtn = document.getElementById('nozzleSizeBtn');
+        const clearCanvasBtn = document.getElementById('clearCanvasBtn');
+
+        let sprayEnabled = true;
+        let isSpraying = false;
+        let currentColor = '#38bdf8';
+        let mouseX = 0;
+        let mouseY = 0;
+        let holdTicks = 0;
+
+        const nozzlePresets = [
+            { label: 'İnce', radius: 14, density: 42 },
+            { label: 'Orta', radius: 24, density: 75 },
+            { label: 'Kalın', radius: 38, density: 120 }
+        ];
+        let nozzleIdx = 1;
+
+        function resizeCanvas() {
+            const tempUrl = canvas.toDataURL();
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const img = new Image();
+            img.onload = () => ctx.drawImage(img, 0, 0);
+            img.src = tempUrl;
+        }
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        try {
+            const savedArt = localStorage.getItem('crt_wall_spray_art');
+            if (savedArt) {
+                const img = new Image();
+                img.onload = () => ctx.drawImage(img, 0, 0);
+                img.src = savedArt;
+            }
+        } catch (e) {}
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function saveCanvas() {
+            try {
+                localStorage.setItem('crt_wall_spray_art', canvas.toDataURL('image/png'));
+            } catch (e) {}
+        }
+
+        sprayCanBtn.addEventListener('click', () => {
+            sprayEnabled = !sprayEnabled;
+            sprayCanBtn.classList.toggle('active', sprayEnabled);
+            sprayPaletteBar.classList.toggle('hidden', !sprayEnabled);
+            document.body.classList.toggle('spray-active', sprayEnabled);
+        });
+
+        swatches.forEach(swatch => {
+            swatch.addEventListener('click', () => {
+                swatches.forEach(s => s.classList.remove('selected'));
+                swatch.classList.add('selected');
+                currentColor = swatch.getAttribute('data-color');
+                canColorBand.style.backgroundColor = currentColor;
+                canColorBand.style.boxShadow = '0 0 10px ' + currentColor + '99';
+            });
+        });
+
+        nozzleSizeBtn.addEventListener('click', () => {
+            nozzleIdx = (nozzleIdx + 1) % nozzlePresets.length;
+            nozzleSizeBtn.textContent = nozzlePresets[nozzleIdx].label;
+        });
+
+        clearCanvasBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            try {
+                localStorage.removeItem('crt_wall_spray_art');
+            } catch (e) {}
+        });
+
+        function sprayBurstAt(x, y) {
+            const preset = nozzlePresets[nozzleIdx];
+            ctx.fillStyle = currentColor;
+
+            for (let i = 0; i < preset.density; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.pow(Math.random(), 0.62) * preset.radius;
+                const px = x + Math.cos(angle) * dist;
+                const py = y + Math.sin(angle) * dist;
+                const dotSize = Math.random() < 0.75 ? 1.2 : 2.1;
+
+                ctx.globalAlpha = 0.16 + Math.random() * 0.28;
+                ctx.beginPath();
+                ctx.arc(px, py, dotSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (holdTicks > 22 && Math.random() < 0.28) {
+                const dripX = x + (Math.random() - 0.5) * (preset.radius * 0.7);
+                const dripLen = 8 + Math.random() * 24;
+                ctx.globalAlpha = 0.45;
+                ctx.fillRect(dripX, y, 2, dripLen);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function sprayLoop() {
+            if (isSpraying && sprayEnabled) {
+                holdTicks++;
+                sprayBurstAt(mouseX, mouseY);
+            }
+            requestAnimationFrame(sprayLoop);
+        }
+        requestAnimationFrame(sprayLoop);
+
+        document.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || !sprayEnabled) return;
+            if (
+                e.target.closest('.tv-wrapper') ||
+                e.target.closest('.wooden-desk') ||
+                e.target.closest('.spray-dock')
+            ) {
+                return;
+            }
+            isSpraying = true;
+            holdTicks = 0;
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            sprayCanBtn.classList.add('spraying-now');
+            sprayBurstAt(mouseX, mouseY);
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isSpraying) return;
+            const dx = e.clientX - mouseX;
+            const dy = e.clientY - mouseY;
+            if (Math.hypot(dx, dy) > 6) {
+                holdTicks = 0;
+            }
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isSpraying) {
+                isSpraying = false;
+                holdTicks = 0;
+                sprayCanBtn.classList.remove('spraying-now');
+                saveCanvas();
+            }
+        });
+    </script>
+</body>
+</html>
